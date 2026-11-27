@@ -4,15 +4,15 @@ import Navbar from '@/components/navbar.astro';
 import BaseLayout from '@/layouts/base-layout.astro';
 ---
 
-<BaseLayout title="404 — Page Not Found | GoShort" description="This page does not exist.">
+<BaseLayout title="404 — страница не найдена | GoShort" description="Такой страницы не существует.">
 	<Navbar />
 	<main class="mx-auto flex max-w-5xl flex-col items-center justify-center px-4 py-32 text-center">
 		<p class="text-8xl font-bold text-brand">404</p>
-		<h1 class="mt-4 text-2xl font-semibold text-text dark:text-text-dark">Page not found</h1>
+		<h1 class="mt-4 text-2xl font-semibold text-text dark:text-text-dark">Страница не найдена</h1>
 		<p class="mt-2 text-text-muted dark:text-text-muted-dark">
-			This short link doesn't exist or has expired.
+			Такая короткая ссылка не существует или срок её действия истёк.
 		</p>
-		<a href="/" class="btn btn-primary mt-8">← Back to GoShort</a>
+		<a href="/" class="btn btn-primary mt-8">← На главную GoShort</a>
 	</main>
 	<Footer />
 </BaseLayout>

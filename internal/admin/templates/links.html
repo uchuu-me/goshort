@@ -1,0 +1,109 @@
+{{define "content"}}
+<section class="page-head">
+  <div>
+    <h2>Ссылки</h2>
+    <p class="muted">Всего: {{.Total}}. Пароль и срок жизни можно изменить у каждой ссылки.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h3>Новая ссылка</h3>
+    <span class="badge">302 по умолчанию</span>
+  </div>
+  <form method="post" action="{{.CreateAction}}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+    <label class="field span-2">
+      <span>Длинный URL</span>
+      <input type="url" name="url" required placeholder="https://example.com/very/long/path">
+    </label>
+    <label class="field">
+      <span>Короткий адрес <em>необязательно</em></span>
+      <input type="text" name="custom_alias" placeholder="my-link" pattern="[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]">
+    </label>
+    <label class="field">
+      <span>Срок жизни <em>по умолчанию {{.DefaultExpiry}}</em></span>
+      <input type="text" name="expires_in" placeholder="30d, 24h; 0 — бессрочно">
+    </label>
+    <label class="field">
+      <span>Редирект</span>
+      <select name="redirect_status">
+        <option value="302" {{if eq .DefaultStatus 302}}selected{{end}}>302 — временный (рекомендуется)</option>
+        <option value="301" {{if eq .DefaultStatus 301}}selected{{end}}>301 — постоянный</option>
+        <option value="307" {{if eq .DefaultStatus 307}}selected{{end}}>307 — временный</option>
+        <option value="308" {{if eq .DefaultStatus 308}}selected{{end}}>308 — постоянный</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Пароль <em>необязательно</em></span>
+      <input type="password" name="password" minlength="4" maxlength="128" autocomplete="new-password" placeholder="защита ссылки">
+    </label>
+    <div class="form-actions span-2">
+      <button class="btn btn-primary" type="submit">Создать ссылку</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h3>Список ссылок</h3>
+    <span class="badge badge-muted">страница {{.Page}} из {{.TotalPages}}</span>
+  </div>
+
+  {{if .Links}}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Короткая</th>
+            <th>Куда ведёт</th>
+            <th>Редирект</th>
+            <th>Пароль</th>
+            <th class="num">Клики</th>
+            <th>Создана / истекает</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Links}}
+            <tr>
+              <td>
+                <a class="code" href="{{.ShortURL}}" target="_blank" rel="noopener">{{.Code}}</a>
+                {{if .IsCustom}}<span class="badge badge-muted">свой</span>{{end}}
+                <button class="copy" type="button" data-copy="{{.ShortURL}}" title="Скопировать ссылку">⧉</button>
+              </td>
+              <td class="url-cell" title="{{.OriginalURL}}">
+                {{if .Title}}<strong class="url-title">{{.Title}}</strong>{{end}}
+                <span class="url">{{.OriginalURL}}</span>
+              </td>
+              <td><span class="badge">{{.Status}}</span></td>
+              <td>{{if .HasPassword}}<span class="badge badge-warn">закрыта</span>{{else}}<span class="muted">нет</span>{{end}}</td>
+              <td class="num">{{.Clicks}}</td>
+              <td class="nowrap">
+                <span class="muted">{{.CreatedAt}}</span><br>
+                {{if .Expired}}<span class="badge badge-danger">истекла</span>{{else}}{{.ExpiresAt}}{{end}}
+              </td>
+              <td class="actions">
+                <a class="btn btn-ghost btn-sm" href="{{if $.IsAdmin}}/admin{{else}}/dashboard{{end}}/links/{{.Code}}">Изменить</a>
+                <form method="post" action="{{if $.IsAdmin}}/admin{{else}}/dashboard{{end}}/links/{{.Code}}/delete"
+                      data-confirm="Удалить ссылку {{.Code}}? Это действие необратимо.">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <button class="btn btn-danger btn-sm" type="submit">Удалить</button>
+                </form>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="pagination" aria-label="Постраничная навигация">
+      <a class="btn btn-ghost btn-sm {{if eq .Page 1}}is-disabled{{end}}" href="?page={{.PrevPage}}">← Назад</a>
+      <span class="muted">Страница {{.Page}} из {{.TotalPages}}</span>
+      <a class="btn btn-ghost btn-sm {{if eq .Page .TotalPages}}is-disabled{{end}}" href="?page={{.NextPage}}">Вперёд →</a>
+    </nav>
+  {{else}}
+    <p class="empty">Ссылок пока нет.</p>
+  {{end}}
+</section>
+{{end}}

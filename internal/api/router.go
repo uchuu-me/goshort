@@ -14,6 +14,9 @@ type RouterConfig struct {
 	APIKey           string
 	RateLimitEnabled bool
 	RateLimitRPM     int
+	// AdminRoutes is an optional callback that mounts the admin panel, auth and
+	// dashboard routes. Keeping it a callback avoids an api→admin import cycle.
+	AdminRoutes func(r chi.Router)
 }
 
 // NewRouter creates and configures the Chi router with all application routes.
@@ -59,6 +62,17 @@ func NewRouter(h *Handler, cfg RouterConfig) chi.Router {
 		})
 	})
 
+	// Admin panel, login/registration and user dashboard.
+	if cfg.AdminRoutes != nil {
+		cfg.AdminRoutes(r)
+	}
+
+	// Password unlock for protected links; rate-limited per IP.
+	r.Group(func(r chi.Router) {
+		r.Use(RateLimitMiddleware(true, 20))
+		r.Post("/{code}/unlock", h.Unlock)
+	})
+
 	// Redirect — registered last so static routes take priority.
 	r.Get("/{code}", h.Redirect)
 
@@ -68,9 +82,9 @@ func NewRouter(h *Handler, cfg RouterConfig) chi.Router {
 func serveDocs(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(`<!doctype html>
-<html>
+<html lang="ru">
 <head>
-    <title>GoShort API</title>
+    <title>GoShort API — документация</title>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 </head>

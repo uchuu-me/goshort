@@ -11,7 +11,7 @@ var version = "dev"
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
-	Short: "Print the version",
+	Short: "Показать версию",
 	Run: func(_ *cobra.Command, _ []string) {
 		fmt.Printf("goshort-cli %s\n", version)
 	},

@@ -14,11 +14,11 @@ func handleShortenAndShare(_ context.Context, req *sdkmcp.GetPromptRequest) (*sd
 		platform = "general"
 	}
 	text := fmt.Sprintf(
-		"Shorten the following URL and format the result for sharing on %s.\nURL: %s",
+		"Сократи следующий URL и подготовь результат для публикации в %s.\nURL: %s",
 		platform, url,
 	)
 	return &sdkmcp.GetPromptResult{
-		Description: "Shorten a URL and format it for sharing on a platform",
+		Description: "Сократить URL и подготовить текст для публикации",
 		Messages: []*sdkmcp.PromptMessage{
 			{Role: "user", Content: &sdkmcp.TextContent{Text: text}},
 		},
@@ -28,11 +28,11 @@ func handleShortenAndShare(_ context.Context, req *sdkmcp.GetPromptRequest) (*sd
 func handleBatchShorten(_ context.Context, req *sdkmcp.GetPromptRequest) (*sdkmcp.GetPromptResult, error) {
 	urls := req.Params.Arguments["urls"]
 	text := fmt.Sprintf(
-		"Shorten each of these URLs and return a formatted table with the original and shortened versions:\n%s",
+		"Сократи каждый из этих URL и верни таблицу с исходными и короткими версиями:\n%s",
 		urls,
 	)
 	return &sdkmcp.GetPromptResult{
-		Description: "Batch shorten multiple URLs and return a formatted table",
+		Description: "Пакетно сократить несколько URL и вернуть таблицу",
 		Messages: []*sdkmcp.PromptMessage{
 			{Role: "user", Content: &sdkmcp.TextContent{Text: text}},
 		},

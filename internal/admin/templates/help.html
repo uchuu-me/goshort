@@ -1,0 +1,126 @@
+{{define "content"}}
+<section class="page-head">
+  <div>
+    <h2>Справка</h2>
+    <p class="muted">Возможности, API, метрики, логирование и MCP — на одной странице.</p>
+  </div>
+  <a class="btn btn-ghost" href="/docs" target="_blank" rel="noopener">OpenAPI</a>
+</section>
+
+<section class="card prose">
+  <h3>Возможности</h3>
+  <ul>
+    <li>Короткие ссылки с генерацией Sqids и пользовательскими адресами.</li>
+    <li>Код редиректа на выбор: <strong>301, 302, 307, 308</strong>; по умолчанию <strong>302</strong>.</li>
+    <li>Пароль на ссылку (PBKDF2) и срок жизни: <code>24h</code>, <code>7d</code>, <code>30d</code> или бессрочно.</li>
+    <li>Админ-панель: ссылки, пользователи, настройки, статистика.</li>
+    <li>Регистрация пользователей <strong>отключена по умолчанию</strong>, включается в настройках.</li>
+    <li>Link previews <strong>включены по умолчанию</strong> и переключаются в админке.</li>
+    <li>SQLite через <code>modernc.org/sqlite</code> — сборка с <code>CGO_ENABLED=0</code>.</li>
+    <li>Кэш по умолчанию <code>none</code>; доступны <code>memory</code> и <code>redis</code>.</li>
+    <li>Русский интерфейс панели и русские сообщения API по умолчанию.</li>
+    <li>REST API, CLI, MCP (stdio и Streamable HTTP), Prometheus, JSON-логи.</li>
+  </ul>
+
+  <h3>Вход и роли</h3>
+  <p>Первый администратор создаётся при старте из секции <code>[admin]</code>. Если пароль не задан,
+  на первом запуске используется <code>admin</code> — смените его в настройках. Обычные пользователи
+  видят только свои ссылки в разделе «Мои ссылки».</p>
+  <pre><code>[admin]
+email = "admin@example.com"
+password = "надёжный-пароль"
+session_ttl = "720h"</code></pre>
+
+  <h3>API</h3>
+  <table>
+    <thead><tr><th>Метод</th><th>Путь</th><th>Доступ</th><th>Назначение</th></tr></thead>
+    <tbody>
+      <tr><td>POST</td><td><code>/api/v1/urls</code></td><td>X-API-Key</td><td>Создать ссылку</td></tr>
+      <tr><td>POST</td><td><code>/api/v1/urls/batch</code></td><td>X-API-Key</td><td>До 50 ссылок за раз</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/urls</code></td><td>X-API-Key</td><td>Список с пагинацией</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/urls/{code}</code></td><td>X-API-Key</td><td>Детали ссылки</td></tr>
+      <tr><td>PATCH</td><td><code>/api/v1/urls/{code}</code></td><td>X-API-Key</td><td>Срок, редирект, пароль</td></tr>
+      <tr><td>DELETE</td><td><code>/api/v1/urls/{code}</code></td><td>X-API-Key</td><td>Удалить</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/urls/{code}/qr</code></td><td>публично</td><td>QR: png/jpeg/svg</td></tr>
+      <tr><td>POST</td><td><code>/api/v1/urls/public</code></td><td>публично, 5/мин</td><td>Лендинг, 30 дней</td></tr>
+      <tr><td>GET</td><td><code>/{code}</code></td><td>публично</td><td>Редирект / пароль</td></tr>
+      <tr><td>POST</td><td><code>/{code}/unlock</code></td><td>публично</td><td>Ввод пароля ссылки</td></tr>
+      <tr><td>GET</td><td><code>/health</code>, <code>/metrics</code></td><td>публично</td><td>Здоровье и метрики</td></tr>
+      <tr><td>—</td><td><code>/mcp</code></td><td>X-API-Key</td><td>MCP Streamable HTTP</td></tr>
+    </tbody>
+  </table>
+  <pre><code>curl -X POST http://localhost:8080/api/v1/urls \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: your-key" \
+  -d '{"url":"https://example.com","redirect_status":302,"password":"secret","expires_in":"30d"}'</code></pre>
+  <p>Ответ содержит <code>short_code</code>, <code>short_url</code>, <code>expires_at</code>,
+  <code>redirect_status</code> и <code>password_protected</code>. Поля
+  <code>redirect_status</code> и <code>password</code> необязательны. PATCH принимает
+  <code>expires_in</code> (<code>"0"</code> — убрать), <code>redirect_status</code>,
+  <code>password</code> (<code>""</code> — убрать пароль).</p>
+
+  <h3>Метрики Prometheus</h3>
+  <table>
+    <thead><tr><th>Метрика</th><th>Тип</th><th>Метки</th></tr></thead>
+    <tbody>
+      <tr><td><code>goshort_http_requests_total</code></td><td>counter</td><td>method, path, status</td></tr>
+      <tr><td><code>goshort_http_request_duration_seconds</code></td><td>histogram</td><td>method, path</td></tr>
+      <tr><td><code>goshort_urls_created_total</code></td><td>counter</td><td>type=generated/custom</td></tr>
+      <tr><td><code>goshort_redirects_total</code></td><td>counter</td><td>status=301/302/307/308/404/410</td></tr>
+      <tr><td><code>goshort_password_redirects_total</code></td><td>counter</td><td>result=prompt/success/failure</td></tr>
+      <tr><td><code>goshort_admin_logins_total</code></td><td>counter</td><td>result</td></tr>
+    </tbody>
+  </table>
+  <p>Метрики доступны на <code>/metrics</code> без авторизации — закрывайте эндпоинт на reverse proxy.</p>
+
+  <h3>Логирование</h3>
+  <p>Используется стандартный <code>log/slog</code>. Формат <code>json</code> или <code>text</code>,
+  уровень <code>debug|info|warn|error</code>. Для каждого HTTP-запроса пишутся
+  <code>method</code>, <code>path</code>, <code>status</code>, <code>duration_ms</code>,
+  <code>remote_addr</code>, <code>user_agent</code>. Пароли и токены не логируются.</p>
+  <pre><code>[logging]
+level = "info"
+format = "json"</code></pre>
+
+  <h3>MCP</h3>
+  <p>Два транспорта: stdio (<code>goshort --mcp</code>) и Streamable HTTP на <code>/mcp</code>
+  (тот же порт, что REST; при заданном <code>auth.api_key</code> требуется <code>X-API-Key</code>).</p>
+  <table>
+    <thead><tr><th>Инструменты</th><th>Ресурсы</th><th>Промпты</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>shorten_url</code>, <code>list_urls</code>, <code>get_url_stats</code>,
+        <code>delete_url</code>, <code>lookup_url</code>, <code>batch_shorten_urls</code>,
+        <code>update_url</code></td>
+        <td><code>goshort://stats/summary</code>, <code>goshort://urls/{code}</code>,
+        <code>goshort://urls/{code}/qr</code></td>
+        <td><code>shorten_and_share</code>, <code>batch_shorten</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Конфигурация по умолчанию</h3>
+  <pre><code>[storage]
+driver = "sqlite"
+sqlite_path = "./data/goshort.db"
+
+[cache]
+driver = "none"
+
+[features]
+registration_enabled = false
+link_previews_enabled = true
+default_redirect_status = 302
+default_expiry = "0"
+language = "ru"</code></pre>
+
+  <h3>Безопасность</h3>
+  <ul>
+    <li>Блокировка приватных/локальных IP при создании ссылок и загрузке previews.</li>
+    <li>Пароли: PBKDF2-HMAC-SHA256, 210 000 итераций; сессии хранят только SHA-256 хеш токена.</li>
+    <li>CSRF-токен на всех изменяющих формах, cookie <code>HttpOnly</code> + <code>SameSite=Lax</code>.</li>
+    <li>Rate limit на логин/регистрацию и публичное создание ссылок.</li>
+    <li>Опциональная проверка Google Safe Browsing (fail-open).</li>
+  </ul>
+</section>
+{{end}}

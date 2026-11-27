@@ -1,0 +1,30 @@
+{{define "content"}}
+<section class="auth-card">
+  <h1>{{.Heading}}</h1>
+  <p class="muted">{{.Subtitle}}</p>
+
+  {{if not .RegistrationEnabled}}
+    <div class="notice notice-warn">
+      Регистрация отключена. Новые аккаунты создаёт администратор в разделе «Пользователи».
+    </div>
+    <p class="auth-switch"><a href="/login">← Вернуться ко входу</a></p>
+  {{else}}
+    <form method="post" action="/register" class="stack">
+      <label class="field">
+        <span>Email</span>
+        <input type="email" name="email" value="{{.Email}}" required autocomplete="username" autofocus placeholder="you@example.com">
+      </label>
+      <label class="field">
+        <span>Пароль</span>
+        <input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="не меньше 8 символов">
+      </label>
+      <label class="field">
+        <span>Повторите пароль</span>
+        <input type="password" name="password_confirm" required minlength="8" autocomplete="new-password">
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">Создать аккаунт</button>
+    </form>
+    <p class="auth-switch">Уже есть аккаунт? <a href="/login">Войти</a></p>
+  {{end}}
+</section>
+{{end}}

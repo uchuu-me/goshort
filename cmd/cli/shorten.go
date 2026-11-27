@@ -13,14 +13,16 @@ import (
 
 var shortenCmd = &cobra.Command{
 	Use:   "shorten [url]",
-	Short: "Create a short URL",
+	Short: "Создать короткую ссылку",
 	Args:  cobra.MaximumNArgs(1),
 	RunE:  runShorten,
 }
 
 func init() {
-	shortenCmd.Flags().String("alias", "", "custom alias (e.g., my-link)")
-	shortenCmd.Flags().String("expires", "", "expiration duration (e.g., 7d, 30d)")
+	shortenCmd.Flags().String("alias", "", "короткий адрес (например, my-link)")
+	shortenCmd.Flags().String("expires", "", "срок жизни (например, 7d, 30d; 0 — бессрочно)")
+	shortenCmd.Flags().Int("redirect-status", 0, "код редиректа: 301, 302, 307, 308 (по умолчанию 302)")
+	shortenCmd.Flags().String("password", "", "пароль для доступа к ссылке")
 	rootCmd.AddCommand(shortenCmd)
 }
 
@@ -34,18 +36,22 @@ func runShorten(cmd *cobra.Command, args []string) error {
 			rawURL = strings.TrimSpace(scanner.Text())
 		}
 		if rawURL == "" {
-			return fmt.Errorf("url is required (pass as argument or pipe via stdin)")
+			return fmt.Errorf("нужен URL: передайте аргументом или через stdin")
 		}
 	}
 
 	alias, _ := cmd.Flags().GetString("alias")
 	expires, _ := cmd.Flags().GetString("expires")
+	redirectStatus, _ := cmd.Flags().GetInt("redirect-status")
+	password, _ := cmd.Flags().GetString("password")
 
 	client := cli.NewAPIClient(serverURL, apiKey)
 	resp, err := client.CreateURL(cmd.Context(), cli.CreateRequest{
-		URL:         rawURL,
-		CustomAlias: alias,
-		ExpiresIn:   expires,
+		URL:            rawURL,
+		CustomAlias:    alias,
+		ExpiresIn:      expires,
+		RedirectStatus: redirectStatus,
+		Password:       password,
 	})
 	if err != nil {
 		return err
@@ -55,15 +61,24 @@ func runShorten(cmd *cobra.Command, args []string) error {
 		return json.NewEncoder(os.Stdout).Encode(resp)
 	}
 
-	fmt.Println("Short URL created")
+	fmt.Println("Короткая ссылка создана")
 	fmt.Println()
-	fmt.Printf("  Short URL:  %s\n", resp.ShortURL)
-	fmt.Printf("  Original:   %s\n", resp.OriginalURL)
-	fmt.Printf("  Code:       %s\n", resp.ShortCode)
+	fmt.Printf("  Ссылка:     %s\n", resp.ShortURL)
+	fmt.Printf("  Оригинал:   %s\n", resp.OriginalURL)
+	fmt.Printf("  Код:        %s\n", resp.ShortCode)
+	fmt.Printf("  Редирект:   %d\n", resp.RedirectStatus)
+	fmt.Printf("  Пароль:     %s\n", yesNo(resp.PasswordProtected))
 	if resp.ExpiresAt != nil {
-		fmt.Printf("  Expires:    %s\n", *resp.ExpiresAt)
+		fmt.Printf("  Истекает:   %s\n", *resp.ExpiresAt)
 	} else {
-		fmt.Printf("  Expires:    never\n")
+		fmt.Printf("  Истекает:   бессрочно\n")
 	}
 	return nil
+}
+
+func yesNo(v bool) string {
+	if v {
+		return "да"
+	}
+	return "нет"
 }

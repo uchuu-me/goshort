@@ -11,7 +11,7 @@ import (
 
 var statsCmd = &cobra.Command{
 	Use:   "stats <code>",
-	Short: "Show details for a short URL",
+	Short: "Показать данные короткой ссылки",
 	Args:  cobra.ExactArgs(1),
 	RunE:  runStats,
 }
@@ -32,21 +32,23 @@ func runStats(cmd *cobra.Command, args []string) error {
 		return json.NewEncoder(os.Stdout).Encode(u)
 	}
 
-	custom := "no"
+	custom := "нет"
 	if u.IsCustom {
-		custom = "yes"
+		custom = "да"
 	}
-	expires := "never"
+	expires := "бессрочно"
 	if u.ExpiresAt != nil {
 		expires = cli.FormatTime(*u.ExpiresAt)
 	}
 
-	fmt.Printf("  Code:       %s\n", u.ShortCode)
-	fmt.Printf("  Original:   %s\n", u.OriginalURL)
-	fmt.Printf("  Short URL:  %s\n", u.ShortURL)
-	fmt.Printf("  Custom:     %s\n", custom)
-	fmt.Printf("  Clicks:     %d\n", u.ClickCount)
-	fmt.Printf("  Created:    %s\n", cli.FormatTime(u.CreatedAt))
-	fmt.Printf("  Expires:    %s\n", expires)
+	fmt.Printf("  Код:        %s\n", u.ShortCode)
+	fmt.Printf("  Оригинал:   %s\n", u.OriginalURL)
+	fmt.Printf("  Ссылка:     %s\n", u.ShortURL)
+	fmt.Printf("  Свой адрес: %s\n", custom)
+	fmt.Printf("  Редирект:   %d\n", u.RedirectStatus)
+	fmt.Printf("  Пароль:     %s\n", yesNo(u.PasswordProtected))
+	fmt.Printf("  Клики:      %d\n", u.ClickCount)
+	fmt.Printf("  Создана:    %s\n", cli.FormatTime(u.CreatedAt))
+	fmt.Printf("  Истекает:   %s\n", expires)
 	return nil
 }

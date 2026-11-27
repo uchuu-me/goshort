@@ -13,14 +13,41 @@ type Counter struct {
 	Value int64
 }
 
+type Session struct {
+	TokenHash string
+	UserID    int64
+	CsrfToken string
+	ExpiresAt string
+	CreatedAt string
+}
+
+type Setting struct {
+	Key       string
+	Value     string
+	UpdatedAt string
+}
+
 type Url struct {
-	ID          int64
-	ShortCode   string
-	OriginalUrl string
-	IsCustom    int64
-	CreatedAt   string
-	ExpiresAt   sql.NullString
-	ClickCount  int64
-	Title       string
-	Description string
+	ID             int64
+	ShortCode      string
+	OriginalUrl    string
+	IsCustom       int64
+	CreatedAt      string
+	ExpiresAt      sql.NullString
+	ClickCount     int64
+	Title          string
+	Description    string
+	RedirectStatus int64
+	PasswordHash   string
+	OwnerID        sql.NullInt64
+}
+
+type User struct {
+	ID           int64
+	Email        string
+	PasswordHash string
+	Role         string
+	IsActive     int64
+	CreatedAt    string
+	UpdatedAt    string
 }

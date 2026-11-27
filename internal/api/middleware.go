@@ -46,6 +46,13 @@ var (
 		},
 		[]string{"status"},
 	)
+	passwordRedirectsTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "goshort_password_redirects_total",
+			Help: "Password-protected redirect attempts by result",
+		},
+		[]string{"result"},
+	)
 )
 
 type responseWriter struct {
@@ -100,11 +107,11 @@ func LoggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 
 			switch {
 			case rw.statusCode >= 500:
-				logger.Error("request", attrs...)
+				logger.Error("http-запрос", attrs...)
 			case rw.statusCode >= 400:
-				logger.Warn("request", attrs...)
+				logger.Warn("http-запрос", attrs...)
 			default:
-				logger.Info("request", attrs...)
+				logger.Info("http-запрос", attrs...)
 			}
 		})
 	}
@@ -124,14 +131,14 @@ func AuthMiddleware(apiKey string) func(http.Handler) http.Handler {
 			if header == "" {
 				respondJSON(w, http.StatusUnauthorized, errorResponse{Error: errorDetail{
 					Code:    "unauthorized",
-					Message: "API key is required",
+					Message: "Требуется API-ключ",
 				}})
 				return
 			}
 			if subtle.ConstantTimeCompare([]byte(header), []byte(apiKey)) != 1 {
 				respondJSON(w, http.StatusUnauthorized, errorResponse{Error: errorDetail{
 					Code:    "unauthorized",
-					Message: "Invalid API key",
+					Message: "Неверный API-ключ",
 				}})
 				return
 			}
@@ -146,7 +153,7 @@ type ipLimiter struct {
 }
 
 // extractIP extracts the client IP from r.RemoteAddr.
-// X-Forwarded-For is intentionally ignored — it can be spoofed without proxy
+// X-Forwarded-For is intentionally ignored вЂ” it can be spoofed without proxy
 // configuration. Proxy-aware extraction is a Phase 3.5 concern (Nginx/Caddy).
 func extractIP(r *http.Request) string {
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -206,7 +213,7 @@ func RateLimitMiddleware(enabled bool, requestsPerMinute int) func(http.Handler)
 				w.Header().Set("Retry-After", "60")
 				respondJSON(w, http.StatusTooManyRequests, errorResponse{Error: errorDetail{
 					Code:    "rate_limited",
-					Message: "Too many requests. Please try again later.",
+					Message: "Слишком много запросов. Попробуйте позже.",
 				}})
 				return
 			}

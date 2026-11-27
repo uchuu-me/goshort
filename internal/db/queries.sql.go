@@ -10,6 +10,28 @@ import (
 	"database/sql"
 )
 
+const countAdmins = `-- name: CountAdmins :one
+SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1
+`
+
+func (q *Queries) CountAdmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAdmins)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSessions = `-- name: CountSessions :one
+SELECT COUNT(*) FROM sessions WHERE expires_at >= datetime('now')
+`
+
+func (q *Queries) CountSessions(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSessions)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countURLs = `-- name: CountURLs :one
 SELECT COUNT(*) FROM urls
 `
@@ -21,19 +43,69 @@ func (q *Queries) CountURLs(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countURLsByOwner = `-- name: CountURLsByOwner :one
+SELECT COUNT(*) FROM urls WHERE owner_id = ?
+`
+
+func (q *Queries) CountURLsByOwner(ctx context.Context, ownerID sql.NullInt64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countURLsByOwner, ownerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countUsers = `-- name: CountUsers :one
+SELECT COUNT(*) FROM users
+`
+
+func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUsers)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createSession = `-- name: CreateSession :exec
+INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at)
+VALUES (?, ?, ?, ?)
+`
+
+type CreateSessionParams struct {
+	TokenHash string
+	UserID    int64
+	CsrfToken string
+	ExpiresAt string
+}
+
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
+	_, err := q.db.ExecContext(ctx, createSession,
+		arg.TokenHash,
+		arg.UserID,
+		arg.CsrfToken,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
 const createURL = `-- name: CreateURL :one
-INSERT INTO urls (short_code, original_url, is_custom, expires_at, title, description)
-VALUES (?, ?, ?, ?, ?, ?)
-RETURNING id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description
+INSERT INTO urls (
+    short_code, original_url, is_custom, expires_at, title, description,
+    redirect_status, password_hash, owner_id
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description, redirect_status, password_hash, owner_id
 `
 
 type CreateURLParams struct {
-	ShortCode   string
-	OriginalUrl string
-	IsCustom    int64
-	ExpiresAt   sql.NullString
-	Title       string
-	Description string
+	ShortCode      string
+	OriginalUrl    string
+	IsCustom       int64
+	ExpiresAt      sql.NullString
+	Title          string
+	Description    string
+	RedirectStatus int64
+	PasswordHash   string
+	OwnerID        sql.NullInt64
 }
 
 func (q *Queries) CreateURL(ctx context.Context, arg CreateURLParams) (Url, error) {
@@ -44,6 +116,9 @@ func (q *Queries) CreateURL(ctx context.Context, arg CreateURLParams) (Url, erro
 		arg.ExpiresAt,
 		arg.Title,
 		arg.Description,
+		arg.RedirectStatus,
+		arg.PasswordHash,
+		arg.OwnerID,
 	)
 	var i Url
 	err := row.Scan(
@@ -56,6 +131,36 @@ func (q *Queries) CreateURL(ctx context.Context, arg CreateURLParams) (Url, erro
 		&i.ClickCount,
 		&i.Title,
 		&i.Description,
+		&i.RedirectStatus,
+		&i.PasswordHash,
+		&i.OwnerID,
+	)
+	return i, err
+}
+
+const createUser = `-- name: CreateUser :one
+INSERT INTO users (email, password_hash, role)
+VALUES (?, ?, ?)
+RETURNING id, email, password_hash, role, is_active, created_at, updated_at
+`
+
+type CreateUserParams struct {
+	Email        string
+	PasswordHash string
+	Role         string
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, createUser, arg.Email, arg.PasswordHash, arg.Role)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -88,8 +193,50 @@ func (q *Queries) DeleteExpired(ctx context.Context, limit int64) (int64, error)
 	return result.RowsAffected()
 }
 
+const deleteExpiredSessions = `-- name: DeleteExpiredSessions :execrows
+DELETE FROM sessions WHERE expires_at < datetime('now')
+`
+
+func (q *Queries) DeleteExpiredSessions(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteExpiredSessions)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteSession = `-- name: DeleteSession :exec
+DELETE FROM sessions WHERE token_hash = ?
+`
+
+func (q *Queries) DeleteSession(ctx context.Context, tokenHash string) error {
+	_, err := q.db.ExecContext(ctx, deleteSession, tokenHash)
+	return err
+}
+
+const deleteUser = `-- name: DeleteUser :execrows
+DELETE FROM users WHERE id = ?
+`
+
+func (q *Queries) DeleteUser(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteUserSessions = `-- name: DeleteUserSessions :exec
+DELETE FROM sessions WHERE user_id = ?
+`
+
+func (q *Queries) DeleteUserSessions(ctx context.Context, userID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteUserSessions, userID)
+	return err
+}
+
 const getByCode = `-- name: GetByCode :one
-SELECT id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description FROM urls WHERE short_code = ?
+SELECT id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description, redirect_status, password_hash, owner_id FROM urls WHERE short_code = ?
 `
 
 func (q *Queries) GetByCode(ctx context.Context, shortCode string) (Url, error) {
@@ -105,6 +252,9 @@ func (q *Queries) GetByCode(ctx context.Context, shortCode string) (Url, error) 
 		&i.ClickCount,
 		&i.Title,
 		&i.Description,
+		&i.RedirectStatus,
+		&i.PasswordHash,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -118,6 +268,72 @@ func (q *Queries) GetCounter(ctx context.Context) (int64, error) {
 	var value int64
 	err := row.Scan(&value)
 	return value, err
+}
+
+const getSession = `-- name: GetSession :one
+SELECT token_hash, user_id, csrf_token, expires_at, created_at FROM sessions WHERE token_hash = ?
+`
+
+func (q *Queries) GetSession(ctx context.Context, tokenHash string) (Session, error) {
+	row := q.db.QueryRowContext(ctx, getSession, tokenHash)
+	var i Session
+	err := row.Scan(
+		&i.TokenHash,
+		&i.UserID,
+		&i.CsrfToken,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getSetting = `-- name: GetSetting :one
+SELECT value FROM settings WHERE key = ?
+`
+
+func (q *Queries) GetSetting(ctx context.Context, key string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getSetting, key)
+	var value string
+	err := row.Scan(&value)
+	return value, err
+}
+
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, email, password_hash, role, is_active, created_at, updated_at FROM users WHERE email = ?
+`
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserByID = `-- name: GetUserByID :one
+SELECT id, email, password_hash, role, is_active, created_at, updated_at FROM users WHERE id = ?
+`
+
+func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByID, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const incrementClicks = `-- name: IncrementClicks :exec
@@ -140,8 +356,40 @@ func (q *Queries) IncrementCounter(ctx context.Context) (int64, error) {
 	return value, err
 }
 
+const listSettings = `-- name: ListSettings :many
+SELECT key, value FROM settings
+`
+
+type ListSettingsRow struct {
+	Key   string
+	Value string
+}
+
+func (q *Queries) ListSettings(ctx context.Context) ([]ListSettingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSettings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSettingsRow{}
+	for rows.Next() {
+		var i ListSettingsRow
+		if err := rows.Scan(&i.Key, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listURLs = `-- name: ListURLs :many
-SELECT id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description FROM urls ORDER BY id DESC LIMIT ? OFFSET ?
+SELECT id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description, redirect_status, password_hash, owner_id FROM urls ORDER BY id DESC LIMIT ? OFFSET ?
 `
 
 type ListURLsParams struct {
@@ -168,6 +416,9 @@ func (q *Queries) ListURLs(ctx context.Context, arg ListURLsParams) ([]Url, erro
 			&i.ClickCount,
 			&i.Title,
 			&i.Description,
+			&i.RedirectStatus,
+			&i.PasswordHash,
+			&i.OwnerID,
 		); err != nil {
 			return nil, err
 		}
@@ -182,8 +433,119 @@ func (q *Queries) ListURLs(ctx context.Context, arg ListURLsParams) ([]Url, erro
 	return items, nil
 }
 
+const listURLsByOwner = `-- name: ListURLsByOwner :many
+SELECT id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description, redirect_status, password_hash, owner_id FROM urls WHERE owner_id = ? ORDER BY id DESC LIMIT ? OFFSET ?
+`
+
+type ListURLsByOwnerParams struct {
+	OwnerID sql.NullInt64
+	Limit   int64
+	Offset  int64
+}
+
+func (q *Queries) ListURLsByOwner(ctx context.Context, arg ListURLsByOwnerParams) ([]Url, error) {
+	rows, err := q.db.QueryContext(ctx, listURLsByOwner, arg.OwnerID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Url{}
+	for rows.Next() {
+		var i Url
+		if err := rows.Scan(
+			&i.ID,
+			&i.ShortCode,
+			&i.OriginalUrl,
+			&i.IsCustom,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.ClickCount,
+			&i.Title,
+			&i.Description,
+			&i.RedirectStatus,
+			&i.PasswordHash,
+			&i.OwnerID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUsers = `-- name: ListUsers :many
+SELECT id, email, password_hash, role, is_active, created_at, updated_at FROM users ORDER BY id DESC LIMIT ? OFFSET ?
+`
+
+type ListUsersParams struct {
+	Limit  int64
+	Offset int64
+}
+
+func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, listUsers, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []User{}
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.PasswordHash,
+			&i.Role,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setUserActive = `-- name: SetUserActive :exec
+UPDATE users SET is_active = ?, updated_at = datetime('now') WHERE id = ?
+`
+
+type SetUserActiveParams struct {
+	IsActive int64
+	ID       int64
+}
+
+func (q *Queries) SetUserActive(ctx context.Context, arg SetUserActiveParams) error {
+	_, err := q.db.ExecContext(ctx, setUserActive, arg.IsActive, arg.ID)
+	return err
+}
+
+const totalClicks = `-- name: TotalClicks :one
+SELECT CAST(COALESCE(SUM(click_count), 0) AS INTEGER) FROM urls
+`
+
+func (q *Queries) TotalClicks(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, totalClicks)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const updateExpiry = `-- name: UpdateExpiry :one
-UPDATE urls SET expires_at = ? WHERE short_code = ? RETURNING id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description
+UPDATE urls SET expires_at = ? WHERE short_code = ? RETURNING id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description, redirect_status, password_hash, owner_id
 `
 
 type UpdateExpiryParams struct {
@@ -204,6 +566,91 @@ func (q *Queries) UpdateExpiry(ctx context.Context, arg UpdateExpiryParams) (Url
 		&i.ClickCount,
 		&i.Title,
 		&i.Description,
+		&i.RedirectStatus,
+		&i.PasswordHash,
+		&i.OwnerID,
 	)
 	return i, err
+}
+
+const updateURL = `-- name: UpdateURL :one
+UPDATE urls
+SET expires_at = ?, redirect_status = ?, password_hash = ?
+WHERE short_code = ?
+RETURNING id, short_code, original_url, is_custom, created_at, expires_at, click_count, title, description, redirect_status, password_hash, owner_id
+`
+
+type UpdateURLParams struct {
+	ExpiresAt      sql.NullString
+	RedirectStatus int64
+	PasswordHash   string
+	ShortCode      string
+}
+
+func (q *Queries) UpdateURL(ctx context.Context, arg UpdateURLParams) (Url, error) {
+	row := q.db.QueryRowContext(ctx, updateURL,
+		arg.ExpiresAt,
+		arg.RedirectStatus,
+		arg.PasswordHash,
+		arg.ShortCode,
+	)
+	var i Url
+	err := row.Scan(
+		&i.ID,
+		&i.ShortCode,
+		&i.OriginalUrl,
+		&i.IsCustom,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.ClickCount,
+		&i.Title,
+		&i.Description,
+		&i.RedirectStatus,
+		&i.PasswordHash,
+		&i.OwnerID,
+	)
+	return i, err
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :exec
+UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?
+`
+
+type UpdateUserPasswordParams struct {
+	PasswordHash string
+	ID           int64
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error {
+	_, err := q.db.ExecContext(ctx, updateUserPassword, arg.PasswordHash, arg.ID)
+	return err
+}
+
+const updateUserRole = `-- name: UpdateUserRole :exec
+UPDATE users SET role = ?, updated_at = datetime('now') WHERE id = ?
+`
+
+type UpdateUserRoleParams struct {
+	Role string
+	ID   int64
+}
+
+func (q *Queries) UpdateUserRole(ctx context.Context, arg UpdateUserRoleParams) error {
+	_, err := q.db.ExecContext(ctx, updateUserRole, arg.Role, arg.ID)
+	return err
+}
+
+const upsertSetting = `-- name: UpsertSetting :exec
+INSERT INTO settings (key, value) VALUES (?, ?)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+`
+
+type UpsertSettingParams struct {
+	Key   string
+	Value string
+}
+
+func (q *Queries) UpsertSetting(ctx context.Context, arg UpsertSettingParams) error {
+	_, err := q.db.ExecContext(ctx, upsertSetting, arg.Key, arg.Value)
+	return err
 }

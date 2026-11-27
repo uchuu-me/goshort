@@ -1,7 +1,7 @@
 ---
-// POST /api/v1/urls/public — no auth, 30-day expiry, honeypot spam guard.
-// Set PUBLIC_API_BASE env var to override origin (e.g. http://localhost:8080 for local dev).
-// Frontmatter import makes the CSS global so [data-theme="dark"] selectors are not scoped.
+// POST /api/v1/urls/public — без авторизации, срок 30 дней, honeypot-защита.
+// PUBLIC_API_BASE переопределяет origin (например, http://localhost:8080 для локальной разработки).
+// Импорт CSS во frontmatter делает стили глобальными для [data-theme="dark"].
 import './shorten-widget.css';
 
 import Check from '@lucide/astro/icons/check';
@@ -16,7 +16,7 @@ import WandSparkles from '@lucide/astro/icons/wand-sparkles';
 
 <div class="w-full" data-shorten-widget>
 	<form data-shorten-form novalidate>
-		<!-- Honeypot: off-screen, invisible to humans, detectable by bots -->
+		<!-- Honeypot: скрыт от людей, заметен ботам -->
 		<div
 			aria-hidden="true"
 			style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"
@@ -36,24 +36,24 @@ import WandSparkles from '@lucide/astro/icons/wand-sparkles';
 				type="url"
 				name="url"
 				class="input flex-1"
-				placeholder="Paste your long URL"
+				placeholder="Вставьте длинную ссылку"
 				required
 				data-url-input
 			/>
-			<button type="submit" class="btn btn-primary" data-submit-btn>Shorten</button>
+			<button type="submit" class="btn btn-primary" data-submit-btn>Сократить</button>
 		</div>
 	</form>
 
 	<div class="card mt-4 hidden" data-shorten-result>
-		<!-- Original URL -->
+		<!-- Исходный URL -->
 		<div class="mb-2">
-			<p class="result-label"><Globe size={14} />Original URL</p>
+			<p class="result-label"><Globe size={14} />Исходная ссылка</p>
 			<p class="result-value truncate" data-original-url></p>
 		</div>
 
-		<!-- Shortened URL -->
+		<!-- Короткая ссылка -->
 		<div class="mb-3">
-			<p class="result-label"><WandSparkles size={14} /> Shortened URL <span class="result-label-meta" data-expires-label></span></p>
+			<p class="result-label"><WandSparkles size={14} /> Короткая ссылка <span class="result-label-meta" data-expires-label></span></p>
 			<div class="flex min-w-0 items-center gap-1">
 				<a
 					href=""
@@ -62,79 +62,79 @@ import WandSparkles from '@lucide/astro/icons/wand-sparkles';
 					class="min-w-0 truncate font-semibold text-brand hover:underline"
 					data-short-url
 				></a>
-				<button class="copy-icon-btn shrink-0" data-copy-icon-btn title="Copy short URL">
+				<button class="copy-icon-btn shrink-0" data-copy-icon-btn title="Скопировать короткую ссылку">
 					<span data-icon-copy><Copy size={14} /></span>
 					<span data-icon-check><Check size={14} /></span>
 				</button>
 			</div>
 		</div>
 
-		<!-- Action row: Visit | QR | Copy -->
+		<!-- Действия: открыть | QR | копировать -->
 		<div class="flex gap-1.5">
 			<a
 				href=""
 				target="_blank"
 				rel="noopener noreferrer"
 				class="action-btn"
-				title="Open short URL in new tab"
+				title="Открыть короткую ссылку в новой вкладке"
 				data-visit-link
 			>
 				<ExternalLink size={13} />
-				<span>Visit URL</span>
+				<span>Открыть</span>
 			</a>
-			<button class="action-btn" title="Show QR code" data-qr-btn>
+			<button class="action-btn" title="Показать QR-код" data-qr-btn>
 				<QrCode size={13} />
 				<span>QR</span>
 			</button>
-			<button class="action-btn" title="Copy short URL" data-copy-btn>
+			<button class="action-btn" title="Скопировать короткую ссылку" data-copy-btn>
 				<span data-icon-copy><Copy size={13} /></span>
 				<span data-icon-check><Check size={13} /></span>
-				<span data-copy-label>Copy</span>
+				<span data-copy-label>Копировать</span>
 			</button>
 		</div>
 
-		<!-- QR panel (fade-in/out via data-visible) -->
+		<!-- QR-панель -->
 		<div class="qr-panel mt-3" data-qr-section>
 			<div class="rounded-lg border border-border p-3 dark:border-border-dark bg-surface-alt dark:bg-surface-alt-dark">
-				<p class="qr-section-label mb-3">Download Your QR Code</p>
+				<p class="qr-section-label mb-3">Скачать QR-код</p>
 				<div class="flex items-start gap-4">
 					<div class="qr-img-wrapper">
 						<img
 							src=""
-							alt="QR code for short URL"
+							alt="QR-код короткой ссылки"
 							width="160"
 							height="160"
 							class="size-24 sm:size-32 lg:size-40 rounded"
 							crossorigin="anonymous"
 							data-qr-img
 						/>
-						<button class="qr-copy-overlay" data-copy-qr-btn title="Copy QR code to clipboard">
+						<button class="qr-copy-overlay" data-copy-qr-btn title="Скопировать QR-код">
 							<span data-icon-copy><Copy size={16} /></span>
 							<span data-icon-check><Check size={16} /></span>
 						</button>
 					</div>
 					<div class="flex gap-1 h-24 flex-1 flex-col justify-between sm:h-32 sm:gap-3 lg:h-40 lg:gap-4">
-						<button class="download-qr-btn" title="Download QR code as PNG" data-download-png-btn>
+						<button class="download-qr-btn" title="Скачать QR-код в PNG" data-download-png-btn>
 							<Download size={16} />
-							<span>Download PNG</span>
+							<span>Скачать PNG</span>
 						</button>
-						<button class="download-qr-btn" title="Download QR code as JPEG" data-download-jpeg-btn>
+						<button class="download-qr-btn" title="Скачать QR-код в JPEG" data-download-jpeg-btn>
 							<Download size={16} />
-							<span>Download JPEG</span>
+							<span>Скачать JPEG</span>
 						</button>
-						<button class="download-qr-btn" title="Download QR code as SVG" data-download-svg-btn>
+						<button class="download-qr-btn" title="Скачать QR-код в SVG" data-download-svg-btn>
 							<Download size={16} />
-							<span>Download SVG</span>
+							<span>Скачать SVG</span>
 						</button>
 					</div>
 				</div>
 			</div>
 		</div>
 
-		<!-- Shorten another -->
+		<!-- Сократить ещё -->
 		<button class="shorten-another-btn mt-4" data-shorten-another>
 			<Plus size={13} />
-			<span>Shorten another link</span>
+			<span>Сократить ещё одну ссылку</span>
 		</button>
 	</div>
 

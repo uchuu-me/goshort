@@ -75,14 +75,17 @@ func (m *mockStorage) CreateURL(_ context.Context, p *shortener.CreateParams) (s
 	}
 
 	u := shortener.URL{
-		ID:          m.nextID,
-		ShortCode:   p.ShortCode,
-		OriginalURL: p.OriginalURL,
-		IsCustom:    p.IsCustom,
-		CreatedAt:   time.Now(),
-		ExpiresAt:   p.ExpiresAt,
-		Title:       p.Title,
-		Description: p.Description,
+		ID:             m.nextID,
+		ShortCode:      p.ShortCode,
+		OriginalURL:    p.OriginalURL,
+		IsCustom:       p.IsCustom,
+		CreatedAt:      time.Now(),
+		ExpiresAt:      p.ExpiresAt,
+		Title:          p.Title,
+		Description:    p.Description,
+		RedirectStatus: p.RedirectStatus,
+		PasswordHash:   p.PasswordHash,
+		OwnerID:        p.OwnerID,
 	}
 	m.nextID++
 
@@ -164,6 +167,51 @@ func (m *mockStorage) CountURLs(_ context.Context) (int, error) {
 	return len(m.urls), nil
 }
 
+func (m *mockStorage) ListURLsByOwner(_ context.Context, ownerID int64, limit, offset int) ([]shortener.URL, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	all := make([]shortener.URL, 0)
+	for _, u := range m.urls {
+		if u.OwnerID != nil && *u.OwnerID == ownerID {
+			all = append(all, *u)
+		}
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].ID > all[j].ID })
+	if offset >= len(all) {
+		return []shortener.URL{}, nil
+	}
+	end := offset + limit
+	if end > len(all) {
+		end = len(all)
+	}
+	return all[offset:end], nil
+}
+
+func (m *mockStorage) CountURLsByOwner(_ context.Context, ownerID int64) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var n int
+	for _, u := range m.urls {
+		if u.OwnerID != nil && *u.OwnerID == ownerID {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (m *mockStorage) TotalClicks(_ context.Context) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var total int64
+	for _, u := range m.urls {
+		total += u.ClickCount
+	}
+	return total, nil
+}
+
 func (m *mockStorage) IncrementClicks(_ context.Context, code string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -226,6 +274,21 @@ func (m *mockStorage) UpdateExpiry(_ context.Context, code string, expiresAt *ti
 	}
 
 	u.ExpiresAt = expiresAt
+	return u, nil
+}
+
+func (m *mockStorage) UpdateURL(_ context.Context, code string, p *shortener.UpdateParams) (*shortener.URL, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	u, ok := m.urls[code]
+	if !ok {
+		return nil, fmt.Errorf("update url %q: %w", code, shortener.ErrNotFound)
+	}
+
+	u.ExpiresAt = p.ExpiresAt
+	u.RedirectStatus = p.RedirectStatus
+	u.PasswordHash = p.PasswordHash
 	return u, nil
 }
 

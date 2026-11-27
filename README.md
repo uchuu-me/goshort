@@ -8,6 +8,10 @@
   <sub>Turn long URLs into short, shareable links with click tracking, custom aliases, and AI agent integration.</sub>
 </p>
 
+<p align="center">
+  <a href="docs/OVERVIEW_RU.md"><strong>Русский обзор: возможности, API, метрики, логирование и MCP →</strong></a>
+</p>
+
 <div align="center">
 
 [![CI](https://github.com/anIcedAntFA/goshort/actions/workflows/ci.yml/badge.svg)](https://github.com/anIcedAntFA/goshort/actions/workflows/ci.yml)
@@ -33,10 +37,17 @@
 
 ## ✨ Features
 
+- **Admin panel** — Russian web UI with dashboard, link management, users, roles and runtime settings
+- **Registration off by default** — enable self-service signup in the admin panel when needed
+- **Per-link options** — redirect status **301/302/307/308** (302 default), password protection, TTL
+- **Link previews on by default** — toggle them at runtime from the admin panel
+- **SQLite without CGO** — `modernc.org/sqlite`; `CGO_ENABLED=0` builds for every release
+- **Cache off by default** — `none`, switch to `memory` or `redis` when needed
+- **Russian by default** — admin UI, API messages, landing page and CLI output
 - **Zero-collision codes** — atomic SQLite counter + [Sqids](https://sqids.org): non-sequential, bijective, no retry loops
 - **Custom aliases** — bring your own slug (`/my-link`); charset isolation prevents collision with generated codes
 - **URL expiration** — configurable TTL with lazy expiry on read + hourly background cleanup; update expiry via `PATCH`
-- **Batch creation** — `POST /api/v1/urls/batch` accepts up to 100 URLs; per-item success/failure
+- **Batch creation** — `POST /api/v1/urls/batch` accepts up to 50 URLs; per-item success/failure
 - **QR codes** — `GET /api/v1/urls/{code}/qr?format=png|jpeg|svg` returns a QR code for any short link in three formats
 - **Link previews** — `title` and `description` auto-fetched on create (fail-open, private-IP blocked)
 - **Spam detection** — optional Google Safe Browsing v4 integration; unsafe URLs rejected with 422 (fail-open)
@@ -109,6 +120,14 @@ Grab `goshort_darwin_arm64`, `goshort_windows_amd64`, etc. from the [releases pa
 go install github.com/anIcedAntFA/goshort/cmd/server@latest
 goshort
 ```
+
+### Built-in admin panel
+
+Open `http://localhost:8080/admin`. On first boot the admin account is
+`admin@goshort.local` / `admin` (or `[admin].email` / `[admin].password` from config).
+Change the password immediately in **Настройки → Сменить пароль**. The panel is
+fully Russian and includes links, users, registration/link-preview toggles and
+per-link redirect status, password and expiry.
 
 ---
 
@@ -218,7 +237,7 @@ claude mcp add goshort-remote \
 | Tool | Description |
 |------|-------------|
 | `shorten_url` | Create a short URL (alias + expiry optional) |
-| `batch_shorten_urls` | Create up to 100 short URLs in one call |
+| `batch_shorten_urls` | Create up to 50 short URLs in one call |
 | `list_urls` | List URLs with pagination |
 | `get_url_stats` | Click count and full details for a URL |
 | `delete_url` | Delete a short URL |
@@ -255,11 +274,20 @@ api_key = "your-secret-key"   # empty = no auth
 [cache]
 driver = "none"               # none | memory | redis
 
-[shortener]
+[admin]
+email    = "admin@goshort.local"
+password = ""                 # first boot only; empty => "admin"
+session_ttl = "720h"
+
+[features]
+registration_enabled = false  # registration is disabled by default
+link_previews_enabled = true  # previews are enabled by default
+default_redirect_status = 302 # 301 | 302 | 307 | 308
 default_expiry = "0"          # "0" = no expiry; or "7d", "30d", "365d"
+language = "ru"
 ```
 
-Every key maps to `GOSHORT_<SECTION>_<KEY>` env var — e.g., `GOSHORT_AUTH_API_KEY=secret`. Full reference: [`goshort.toml`](goshort.toml).
+Every key maps to `GOSHORT_<SECTION>_<KEY>` env var — e.g., `GOSHORT_ADMIN_PASSWORD=secret`. Full reference: [`goshort.toml`](goshort.toml).
 
 ---
 
@@ -268,28 +296,31 @@ Every key maps to `GOSHORT_<SECTION>_<KEY>` env var — e.g., `GOSHORT_AUTH_API_
 | Method   | Path                       | Auth | Description              |
 |----------|----------------------------|------|--------------------------|
 | `POST`   | `/api/v1/urls`             | Yes  | Create short URL         |
-| `POST`   | `/api/v1/urls/batch`       | Yes  | Create up to 100 URLs    |
+| `POST`   | `/api/v1/urls/batch`       | Yes  | Create up to 50 URLs     |
 | `GET`    | `/api/v1/urls`             | Yes  | List URLs (paginated)    |
 | `GET`    | `/api/v1/urls/:code`       | Yes  | Get URL details          |
-| `PATCH`  | `/api/v1/urls/:code`       | Yes  | Update URL expiry        |
+| `PATCH`  | `/api/v1/urls/:code`       | Yes  | Update expiry, redirect, password |
 | `DELETE` | `/api/v1/urls/:code`       | Yes  | Delete short URL         |
 | `POST`   | `/api/v1/urls/public`      | No   | Public shorten (30d TTL) |
 | `GET`    | `/api/v1/urls/:code/qr`    | No   | QR code (PNG/JPEG/SVG)   |
-| `GET`    | `/:code`                   | No   | Redirect (302)           |
+| `GET`    | `/:code`                   | No   | Redirect (301/302/307/308) |
+| `POST`   | `/:code/unlock`            | No   | Password unlock          |
 | `GET`    | `/health`                  | No   | Health check             |
 | `GET`    | `/metrics`                 | No   | Prometheus metrics       |
 | `GET`    | `/docs`                    | No   | Interactive API docs     |
 | `POST`   | `/mcp`                     | Yes  | MCP Streamable HTTP      |
 
-**Auth:** `X-API-Key: <key>` header. **Redirect codes:** `302 Found`, `404 Not Found`, `410 Gone` (expired).
+**Auth:** `X-API-Key: <key>` header. **Redirect codes:** `301`, `302` (default), `307`, `308`, plus `404 Not Found` and `410 Gone` (expired). Password-protected links return `401` with an unlock form or `password_required` JSON for API clients (`X-Link-Password` header).
 
 **POST `/api/v1/urls` body:**
 
-| Field          | Type   | Required | Notes                                      |
-|----------------|--------|----------|--------------------------------------------|
-| `url`          | string | Yes      | Max 2048 chars                             |
-| `custom_alias` | string | No       | `^[a-zA-Z0-9-]{3,30}$`                     |
-| `expires_in`   | string | No       | `1h`, `7d`, `30d`, `90d`, `365d`, `never`  |
+| Field             | Type   | Required | Notes                                      |
+|-------------------|--------|----------|--------------------------------------------|
+| `url`             | string | Yes      | Max 2048 chars                             |
+| `custom_alias`    | string | No       | `^[a-zA-Z0-9-]{3,30}$`                     |
+| `expires_in`      | string | No       | `1h`, `7d`, `30d`, `90d`, `365d`, `0`      |
+| `redirect_status` | int    | No       | `301`, `302`, `307`, `308` (default 302)   |
+| `password`        | string | No       | 4–128 chars; protects the redirect         |
 
 Interactive docs at [goshort.app/docs](https://goshort.app/docs). Landing page at [goshort.ngockhoi96.dev](https://goshort.ngockhoi96.dev).
 

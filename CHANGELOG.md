@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Админ-панель** (`/admin`) на русском: обзор, ссылки, пользователи, настройки и справка.
+  Вход по email/паролю, роли `admin`/`user`, сессии в SQLite, CSRF-защита форм.
+- **Личный кабинет** (`/dashboard`): пользователь видит и меняет только свои ссылки.
+- **Регистрация пользователей** — отключена по умолчанию, включается в админке.
+- **Параметры ссылки**: код редиректа **301/302/307/308** (по умолчанию 302),
+  пароль (PBKDF2 + HTML-форма / `X-Link-Password`), срок жизни и владелец.
+- **Настройки в БД** (`settings`): link previews, регистрация, код редиректа и срок
+  по умолчанию, название сайта, язык. Применяются без перезапуска.
+- **Link previews включены по умолчанию**; переключаются в админке.
+- **Русский язык по умолчанию** для админки, API-сообщений, CLI, MCP-описаний и лендинга.
+- **Документ `docs/OVERVIEW_RU.md`**: возможности, API, метрики, логирование и MCP
+  на одной странице.
+- **CLI `goshort-cli update`** для изменения срока, редиректа и пароля.
+- **Метрики** `goshort_password_redirects_total` и `goshort_admin_logins_total`.
+
+### Changed
+
+- **SQLite без CGO** закреплён как значение по умолчанию (`make build` использует
+  `CGO_ENABLED=0`); кэш по умолчанию — `none` (включая Docker Compose и Fly.io).
+- MCP `shorten_url`/`update_url` принимают `redirect_status` и `password`/`remove_password`;
+  ответы содержат `redirect_status` и `password_protected`.
+- `PATCH /api/v1/urls/{code}` стал частичным: `expires_in`, `redirect_status`, `password`
+  можно передавать по отдельности; `password: ""` снимает защиту.
+
+### Fixed
+
+- Миграция `003_admin_auth_and_link_options.sql`; `PRAGMA foreign_keys=ON` для SQLite.
+
 ## [0.6.1] - 2026-05-16
 
 ### Added

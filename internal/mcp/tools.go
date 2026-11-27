@@ -10,36 +10,44 @@ import (
 )
 
 type shortenInput struct {
-	URL       string `json:"url"                  jsonschema:"required,The URL to shorten (http/https, max 2048 chars)"`
-	Alias     string `json:"alias,omitempty"      jsonschema:"Custom alias (3-30 chars, letters/digits/hyphens)"`
-	ExpiresIn string `json:"expires_in,omitempty" jsonschema:"Expiration duration e.g. 1h 7d 30d 365d"`
+	URL            string `json:"url"                       jsonschema:"required,URL для сокращения (http/https, до 2048 символов)"`
+	Alias          string `json:"alias,omitempty"           jsonschema:"Короткий адрес: 3-30 символов, латиница, цифры и дефис"`
+	ExpiresIn      string `json:"expires_in,omitempty"      jsonschema:"Срок жизни: 1h, 7d, 30d, 365d; 0 — бессрочно"`
+	RedirectStatus int    `json:"redirect_status,omitempty" jsonschema:"Код редиректа: 301, 302, 307 или 308 (по умолчанию 302)"`
+	Password       string `json:"password,omitempty"        jsonschema:"Пароль для доступа к ссылке (4-128 символов)"`
 }
 
 type shortenOutput struct {
-	ShortCode   string  `json:"short_code"`
-	ShortURL    string  `json:"short_url"`
-	OriginalURL string  `json:"original_url"`
-	ExpiresAt   *string `json:"expires_at,omitempty"`
-	CreatedAt   string  `json:"created_at"`
+	ShortCode         string  `json:"short_code"`
+	ShortURL          string  `json:"short_url"`
+	OriginalURL       string  `json:"original_url"`
+	ExpiresAt         *string `json:"expires_at,omitempty"`
+	CreatedAt         string  `json:"created_at"`
+	RedirectStatus    int     `json:"redirect_status"`
+	PasswordProtected bool    `json:"password_protected"`
 }
 
 func (s *Server) handleShortenURL(
 	ctx context.Context, _ *sdkmcp.CallToolRequest, in shortenInput,
 ) (*sdkmcp.CallToolResult, shortenOutput, error) {
 	url, err := s.svc.Create(ctx, shortener.CreateRequest{
-		URL:         in.URL,
-		CustomAlias: in.Alias,
-		ExpiresIn:   in.ExpiresIn,
+		URL:            in.URL,
+		CustomAlias:    in.Alias,
+		ExpiresIn:      in.ExpiresIn,
+		RedirectStatus: in.RedirectStatus,
+		Password:       in.Password,
 	})
 	if err != nil {
 		return nil, shortenOutput{}, err
 	}
 	out := shortenOutput{
-		ShortCode:   url.ShortCode,
-		ShortURL:    fmt.Sprintf("%s/%s", s.baseURL, url.ShortCode),
-		OriginalURL: url.OriginalURL,
-		CreatedAt:   formatUTC(url.CreatedAt),
-		ExpiresAt:   formatUTCPtr(url.ExpiresAt),
+		ShortCode:         url.ShortCode,
+		ShortURL:          fmt.Sprintf("%s/%s", s.baseURL, url.ShortCode),
+		OriginalURL:       url.OriginalURL,
+		CreatedAt:         formatUTC(url.CreatedAt),
+		ExpiresAt:         formatUTCPtr(url.ExpiresAt),
+		RedirectStatus:    url.RedirectStatus,
+		PasswordProtected: url.HasPassword(),
 	}
 	return nil, out, nil
 }
@@ -50,13 +58,15 @@ type listInput struct {
 }
 
 type listURLItem struct {
-	ShortCode   string  `json:"short_code"`
-	ShortURL    string  `json:"short_url"`
-	OriginalURL string  `json:"original_url"`
-	IsCustom    bool    `json:"is_custom"`
-	ClickCount  int64   `json:"click_count"`
-	CreatedAt   string  `json:"created_at"`
-	ExpiresAt   *string `json:"expires_at,omitempty"`
+	ShortCode         string  `json:"short_code"`
+	ShortURL          string  `json:"short_url"`
+	OriginalURL       string  `json:"original_url"`
+	IsCustom          bool    `json:"is_custom"`
+	ClickCount        int64   `json:"click_count"`
+	CreatedAt         string  `json:"created_at"`
+	ExpiresAt         *string `json:"expires_at,omitempty"`
+	RedirectStatus    int     `json:"redirect_status"`
+	PasswordProtected bool    `json:"password_protected"`
 }
 
 type listPagination struct {
@@ -94,13 +104,15 @@ func (s *Server) handleListURLs(
 	items := make([]listURLItem, len(urls))
 	for i, u := range urls {
 		items[i] = listURLItem{
-			ShortCode:   u.ShortCode,
-			ShortURL:    fmt.Sprintf("%s/%s", s.baseURL, u.ShortCode),
-			OriginalURL: u.OriginalURL,
-			IsCustom:    u.IsCustom,
-			ClickCount:  u.ClickCount,
-			CreatedAt:   formatUTC(u.CreatedAt),
-			ExpiresAt:   formatUTCPtr(u.ExpiresAt),
+			ShortCode:         u.ShortCode,
+			ShortURL:          fmt.Sprintf("%s/%s", s.baseURL, u.ShortCode),
+			OriginalURL:       u.OriginalURL,
+			IsCustom:          u.IsCustom,
+			ClickCount:        u.ClickCount,
+			CreatedAt:         formatUTC(u.CreatedAt),
+			ExpiresAt:         formatUTCPtr(u.ExpiresAt),
+			RedirectStatus:    u.RedirectStatus,
+			PasswordProtected: u.HasPassword(),
 		}
 	}
 
@@ -125,13 +137,15 @@ type codeInput struct {
 }
 
 type statsOutput struct {
-	ShortCode   string  `json:"short_code"`
-	ShortURL    string  `json:"short_url"`
-	OriginalURL string  `json:"original_url"`
-	IsCustom    bool    `json:"is_custom"`
-	ClickCount  int64   `json:"click_count"`
-	CreatedAt   string  `json:"created_at"`
-	ExpiresAt   *string `json:"expires_at,omitempty"`
+	ShortCode         string  `json:"short_code"`
+	ShortURL          string  `json:"short_url"`
+	OriginalURL       string  `json:"original_url"`
+	IsCustom          bool    `json:"is_custom"`
+	ClickCount        int64   `json:"click_count"`
+	CreatedAt         string  `json:"created_at"`
+	ExpiresAt         *string `json:"expires_at,omitempty"`
+	RedirectStatus    int     `json:"redirect_status"`
+	PasswordProtected bool    `json:"password_protected"`
 }
 
 func (s *Server) handleGetURLStats(
@@ -142,13 +156,15 @@ func (s *Server) handleGetURLStats(
 		return nil, statsOutput{}, err
 	}
 	out := statsOutput{
-		ShortCode:   url.ShortCode,
-		ShortURL:    fmt.Sprintf("%s/%s", s.baseURL, url.ShortCode),
-		OriginalURL: url.OriginalURL,
-		IsCustom:    url.IsCustom,
-		ClickCount:  url.ClickCount,
-		CreatedAt:   formatUTC(url.CreatedAt),
-		ExpiresAt:   formatUTCPtr(url.ExpiresAt),
+		ShortCode:         url.ShortCode,
+		ShortURL:          fmt.Sprintf("%s/%s", s.baseURL, url.ShortCode),
+		OriginalURL:       url.OriginalURL,
+		IsCustom:          url.IsCustom,
+		ClickCount:        url.ClickCount,
+		CreatedAt:         formatUTC(url.CreatedAt),
+		ExpiresAt:         formatUTCPtr(url.ExpiresAt),
+		RedirectStatus:    url.RedirectStatus,
+		PasswordProtected: url.HasPassword(),
 	}
 	return nil, out, nil
 }
@@ -163,7 +179,7 @@ func (s *Server) handleDeleteURL(
 	if err := s.svc.Delete(ctx, in.Code); err != nil {
 		return nil, deleteOutput{}, err
 	}
-	return nil, deleteOutput{Message: fmt.Sprintf("Deleted short URL: %s", in.Code)}, nil
+	return nil, deleteOutput{Message: fmt.Sprintf("Короткая ссылка удалена: %s", in.Code)}, nil
 }
 
 type lookupOutput struct {
@@ -181,16 +197,18 @@ func (s *Server) handleLookupURL(
 }
 
 type batchShortenInput struct {
-	URLs []shortenInput `json:"urls" jsonschema:"required,Array of URLs to shorten (max 50)"`
+	URLs []shortenInput `json:"urls" jsonschema:"required,Массив URL для сокращения (максимум 50)"`
 }
 
 type batchResultItem struct {
-	ShortCode   string          `json:"short_code,omitempty"`
-	ShortURL    string          `json:"short_url,omitempty"`
-	OriginalURL string          `json:"original_url,omitempty"`
-	ExpiresAt   *string         `json:"expires_at,omitempty"`
-	CreatedAt   string          `json:"created_at,omitempty"`
-	Error       *batchItemError `json:"error,omitempty"`
+	ShortCode         string          `json:"short_code,omitempty"`
+	ShortURL          string          `json:"short_url,omitempty"`
+	OriginalURL       string          `json:"original_url,omitempty"`
+	ExpiresAt         *string         `json:"expires_at,omitempty"`
+	CreatedAt         string          `json:"created_at,omitempty"`
+	RedirectStatus    int             `json:"redirect_status,omitempty"`
+	PasswordProtected bool            `json:"password_protected,omitempty"`
+	Error             *batchItemError `json:"error,omitempty"`
 }
 
 type batchItemError struct {
@@ -215,9 +233,11 @@ func (s *Server) handleBatchShortenURLs(
 	reqs := make([]shortener.CreateRequest, len(in.URLs))
 	for i, u := range in.URLs {
 		reqs[i] = shortener.CreateRequest{
-			URL:         u.URL,
-			CustomAlias: u.Alias,
-			ExpiresIn:   u.ExpiresIn,
+			URL:            u.URL,
+			CustomAlias:    u.Alias,
+			ExpiresIn:      u.ExpiresIn,
+			RedirectStatus: u.RedirectStatus,
+			Password:       u.Password,
 		}
 	}
 
@@ -237,11 +257,13 @@ func (s *Server) handleBatchShortenURLs(
 			out.Summary.Failed++
 		} else {
 			out.Results[i] = batchResultItem{
-				ShortCode:   r.URL.ShortCode,
-				ShortURL:    fmt.Sprintf("%s/%s", s.baseURL, r.URL.ShortCode),
-				OriginalURL: r.URL.OriginalURL,
-				CreatedAt:   formatUTC(r.URL.CreatedAt),
-				ExpiresAt:   formatUTCPtr(r.URL.ExpiresAt),
+				ShortCode:         r.URL.ShortCode,
+				ShortURL:          fmt.Sprintf("%s/%s", s.baseURL, r.URL.ShortCode),
+				OriginalURL:       r.URL.OriginalURL,
+				CreatedAt:         formatUTC(r.URL.CreatedAt),
+				ExpiresAt:         formatUTCPtr(r.URL.ExpiresAt),
+				RedirectStatus:    r.URL.RedirectStatus,
+				PasswordProtected: r.URL.HasPassword(),
 			}
 			out.Summary.Success++
 		}
@@ -251,35 +273,55 @@ func (s *Server) handleBatchShortenURLs(
 }
 
 type updateURLInput struct {
-	Code      string `json:"code"       jsonschema:"required,Short code or custom alias to update"`
-	ExpiresIn string `json:"expires_in" jsonschema:"required,New expiration duration (e.g. 7d 30d) or '0' to remove"`
+	Code           string `json:"code"                       jsonschema:"required,Короткий код или alias для обновления"`
+	ExpiresIn      string `json:"expires_in,omitempty"       jsonschema:"Новый срок жизни (7d, 30d) или 0, чтобы убрать; пусто — не менять"`
+	RedirectStatus int    `json:"redirect_status,omitempty"  jsonschema:"Новый код редиректа: 301, 302, 307 или 308; 0 — не менять"`
+	Password       string `json:"password,omitempty"         jsonschema:"Новый пароль ссылки (4-128 символов); пусто — не менять"`
+	RemovePassword bool   `json:"remove_password,omitempty"  jsonschema:"true — убрать пароль"`
 }
 
 type updateURLOutput struct {
-	ShortCode   string  `json:"short_code"`
-	ShortURL    string  `json:"short_url"`
-	OriginalURL string  `json:"original_url"`
-	IsCustom    bool    `json:"is_custom"`
-	ClickCount  int64   `json:"click_count"`
-	CreatedAt   string  `json:"created_at"`
-	ExpiresAt   *string `json:"expires_at,omitempty"`
+	ShortCode         string  `json:"short_code"`
+	ShortURL          string  `json:"short_url"`
+	OriginalURL       string  `json:"original_url"`
+	IsCustom          bool    `json:"is_custom"`
+	ClickCount        int64   `json:"click_count"`
+	CreatedAt         string  `json:"created_at"`
+	ExpiresAt         *string `json:"expires_at,omitempty"`
+	RedirectStatus    int     `json:"redirect_status"`
+	PasswordProtected bool    `json:"password_protected"`
 }
 
 func (s *Server) handleUpdateURL(
 	ctx context.Context, _ *sdkmcp.CallToolRequest, in updateURLInput,
 ) (*sdkmcp.CallToolResult, updateURLOutput, error) {
-	url, err := s.svc.Update(ctx, in.Code, shortener.UpdateRequest{ExpiresIn: in.ExpiresIn})
+	req := shortener.UpdateRequest{
+		ExpiresIn:      in.ExpiresIn,
+		RedirectStatus: in.RedirectStatus,
+	}
+	switch {
+	case in.RemovePassword:
+		empty := ""
+		req.Password = &empty
+	case in.Password != "":
+		password := in.Password
+		req.Password = &password
+	}
+
+	url, err := s.svc.Update(ctx, in.Code, req)
 	if err != nil {
 		return nil, updateURLOutput{}, err
 	}
 	out := updateURLOutput{
-		ShortCode:   url.ShortCode,
-		ShortURL:    fmt.Sprintf("%s/%s", s.baseURL, url.ShortCode),
-		OriginalURL: url.OriginalURL,
-		IsCustom:    url.IsCustom,
-		ClickCount:  url.ClickCount,
-		CreatedAt:   formatUTC(url.CreatedAt),
-		ExpiresAt:   formatUTCPtr(url.ExpiresAt),
+		ShortCode:         url.ShortCode,
+		ShortURL:          fmt.Sprintf("%s/%s", s.baseURL, url.ShortCode),
+		OriginalURL:       url.OriginalURL,
+		IsCustom:          url.IsCustom,
+		ClickCount:        url.ClickCount,
+		CreatedAt:         formatUTC(url.CreatedAt),
+		ExpiresAt:         formatUTCPtr(url.ExpiresAt),
+		RedirectStatus:    url.RedirectStatus,
+		PasswordProtected: url.HasPassword(),
 	}
 	return nil, out, nil
 }
@@ -287,16 +329,20 @@ func (s *Server) handleUpdateURL(
 func toBatchItemError(err error) *batchItemError {
 	switch {
 	case errors.Is(err, shortener.ErrInvalidURL):
-		return &batchItemError{Code: "invalid_url", Message: "The URL format is invalid"}
+		return &batchItemError{Code: "invalid_url", Message: "Некорректный URL"}
 	case errors.Is(err, shortener.ErrAliasTaken):
-		return &batchItemError{Code: "alias_taken", Message: "The requested alias is already in use"}
+		return &batchItemError{Code: "alias_taken", Message: "Этот короткий адрес уже занят"}
 	case errors.Is(err, shortener.ErrReservedPath):
-		return &batchItemError{Code: "reserved_path", Message: "The alias is a reserved path"}
+		return &batchItemError{Code: "reserved_path", Message: "Этот короткий адрес зарезервирован"}
 	case errors.Is(err, shortener.ErrInvalidAlias):
-		return &batchItemError{Code: "invalid_alias", Message: "The alias format is invalid"}
+		return &batchItemError{Code: "invalid_alias", Message: "Некорректный короткий адрес"}
 	case errors.Is(err, shortener.ErrInvalidExpires):
-		return &batchItemError{Code: "invalid_expires", Message: "The expires_in duration is invalid"}
+		return &batchItemError{Code: "invalid_expires", Message: "Некорректный срок жизни"}
+	case errors.Is(err, shortener.ErrInvalidRedirectStatus):
+		return &batchItemError{Code: "invalid_redirect_status", Message: "Некорректный код редиректа"}
+	case errors.Is(err, shortener.ErrInvalidPassword):
+		return &batchItemError{Code: "invalid_password", Message: "Некорректный пароль ссылки"}
 	default:
-		return &batchItemError{Code: "internal_error", Message: "An internal error occurred"}
+		return &batchItemError{Code: "internal_error", Message: "Внутренняя ошибка сервера"}
 	}
 }

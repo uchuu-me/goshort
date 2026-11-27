@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
+	"github.com/anIcedAntFA/goshort/internal/shortener"
 	toml "github.com/knadh/koanf/parsers/toml/v2"
 	"github.com/knadh/koanf/providers/confmap"
 	env "github.com/knadh/koanf/providers/env/v2"
@@ -19,11 +21,36 @@ type Config struct {
 	Storage   StorageConfig   `koanf:"storage"`
 	Cache     CacheConfig     `koanf:"cache"`
 	Auth      AuthConfig      `koanf:"auth"`
+	Admin     AdminConfig     `koanf:"admin"`
+	Features  FeaturesConfig  `koanf:"features"`
 	RateLimit RateLimitConfig `koanf:"rate_limit"`
 	Shortener ShortenerConfig `koanf:"shortener"`
 	Logging   LoggingConfig   `koanf:"logging"`
 	MCP       MCPConfig       `koanf:"mcp"`
 	Security  SecurityConfig  `koanf:"security"`
+}
+
+// AdminConfig holds the bootstrap account for the built-in admin panel.
+type AdminConfig struct {
+	// Email is the login for the bootstrap admin account.
+	Email string `koanf:"email"`
+	// Password is written to the admin account on startup when non-empty.
+	// Empty means "leave an existing password alone"; on first boot the
+	// documented default "admin" is created and a warning is logged.
+	Password string `koanf:"password"`
+	// SessionTTL is a Go duration string (e.g. "720h").
+	SessionTTL string `koanf:"session_ttl"`
+}
+
+// FeaturesConfig holds runtime defaults seeded into the admin settings table.
+// Values changed in the admin panel live in the database and win over config.
+type FeaturesConfig struct {
+	RegistrationEnabled   bool   `koanf:"registration_enabled"`
+	LinkPreviewsEnabled   bool   `koanf:"link_previews_enabled"`
+	DefaultRedirectStatus int    `koanf:"default_redirect_status"`
+	DefaultExpiry         string `koanf:"default_expiry"`
+	Language              string `koanf:"language"`
+	SiteName              string `koanf:"site_name"`
 }
 
 // SecurityConfig holds security-related settings.
@@ -84,21 +111,30 @@ type LoggingConfig struct {
 const defaultConfigFile = "goshort.toml"
 
 var defaults = map[string]any{
-	"server.port":                    8080,
-	"server.base_url":                "http://localhost:8080",
-	"storage.driver":                 "sqlite",
-	"storage.sqlite_path":            "./data/goshort.db",
-	"cache.driver":                   "none",
-	"cache.redis_url":                "redis://localhost:6379",
-	"auth.api_key":                   "",
-	"shortener.code_length":          6,
-	"shortener.default_expiry":       "0",
-	"logging.level":                  "info",
-	"logging.format":                 "json",
-	"rate_limit.enabled":             false,
-	"rate_limit.requests_per_minute": 60,
-	"mcp.base_url":                   "",
-	"security.safe_browsing_api_key": "",
+	"server.port":                      8080,
+	"server.base_url":                  "http://localhost:8080",
+	"storage.driver":                   "sqlite",
+	"storage.sqlite_path":              "./data/goshort.db",
+	"cache.driver":                     "none",
+	"cache.redis_url":                  "redis://localhost:6379",
+	"auth.api_key":                     "",
+	"admin.email":                      "admin@goshort.local",
+	"admin.password":                   "",
+	"admin.session_ttl":                "720h",
+	"features.registration_enabled":    false,
+	"features.link_previews_enabled":   true,
+	"features.default_redirect_status": 302,
+	"features.default_expiry":          "0",
+	"features.language":                "ru",
+	"features.site_name":               "GoShort",
+	"shortener.code_length":            6,
+	"shortener.default_expiry":         "0",
+	"logging.level":                    "info",
+	"logging.format":                   "json",
+	"rate_limit.enabled":               false,
+	"rate_limit.requests_per_minute":   60,
+	"mcp.base_url":                     "",
+	"security.safe_browsing_api_key":   "",
 }
 
 // Load builds a Config by layering: defaults → TOML file → env vars.
@@ -158,6 +194,28 @@ func (c *Config) Validate() error {
 	case "json", "text":
 	default:
 		return fmt.Errorf("logging.format %q must be one of: json, text", c.Logging.Format)
+	}
+	if strings.TrimSpace(c.Admin.Email) == "" {
+		return fmt.Errorf("admin.email must not be empty")
+	}
+	if _, err := time.ParseDuration(c.Admin.SessionTTL); err != nil {
+		return fmt.Errorf("admin.session_ttl %q is not a valid duration: %w", c.Admin.SessionTTL, err)
+	}
+	switch c.Features.DefaultRedirectStatus {
+	case 301, 302, 307, 308:
+	default:
+		return fmt.Errorf("features.default_redirect_status %d must be one of: 301, 302, 307, 308",
+			c.Features.DefaultRedirectStatus)
+	}
+	switch c.Features.Language {
+	case "ru":
+	default:
+		return fmt.Errorf("features.language %q must be: ru", c.Features.Language)
+	}
+	if exp := c.Features.DefaultExpiry; exp != "" && exp != "0" {
+		if err := shortener.ValidateExpiresIn(exp); err != nil {
+			return fmt.Errorf("features.default_expiry %q is invalid: %w", exp, err)
+		}
 	}
 	return nil
 }

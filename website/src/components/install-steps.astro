@@ -6,7 +6,7 @@ const installMethods = [
 		id: 'docker',
 		label: 'Docker Compose',
 		recommended: true,
-		code: `# Pull config files and start (Caddy handles TLS automatically)
+		code: `# Скачайте конфиг и запустите (Caddy сам настроит TLS)
 curl -O https://raw.githubusercontent.com/anIcedAntFA/goshort/main/docker-compose.yml
 curl -O https://raw.githubusercontent.com/anIcedAntFA/goshort/main/goshort.toml
 docker compose up -d`,
@@ -14,9 +14,9 @@ docker compose up -d`,
 	},
 	{
 		id: 'binary',
-		label: 'Binary',
+		label: 'Бинарник',
 		recommended: false,
-		code: `# Linux amd64 — swap suffix for darwin_arm64, windows_amd64, etc.
+		code: `# Linux amd64 — замените суффикс на darwin_arm64, windows_amd64 и т. д.
 curl -L https://github.com/anIcedAntFA/goshort/releases/latest/download/goshort_linux_amd64.tar.gz | tar xz
 ./goshort`,
 		lang: 'bash' as const,
@@ -25,7 +25,7 @@ curl -L https://github.com/anIcedAntFA/goshort/releases/latest/download/goshort_
 		id: 'goinstall',
 		label: 'go install',
 		recommended: false,
-		code: `# Requires Go 1.22+
+		code: `# Нужен Go 1.22+
 go install github.com/anIcedAntFA/goshort/cmd/server@latest
 goshort`,
 		lang: 'bash' as const,
@@ -39,12 +39,17 @@ base_url = "https://your.domain.com"
 api_key  = "your-secret-key"
 
 [cache]
-driver   = "memory"  # none | memory | redis`;
+driver   = "none"  # none | memory | redis
 
-const verifyCode = `# Start the server (binary / go install)
+[features]
+registration_enabled = false
+link_previews_enabled = true
+default_redirect_status = 302`;
+
+const verifyCode = `# Запустите сервер (binary / go install)
 goshort
 
-# Verify it's running
+# Проверьте, что он работает
 curl http://localhost:8080/health
 # → {"status":"ok"}`;
 ---
@@ -52,8 +57,8 @@ curl http://localhost:8080/health
 <!-- Quick start — full width, tabbed install methods -->
 <div class="rounded-xl border border-border bg-surface p-5 dark:border-border-dark dark:bg-surface-dark">
 	<div class="mb-4">
-		<h3 class="font-semibold text-text dark:text-text-dark">Quick start</h3>
-		<p class="mt-0.5 text-sm text-text-muted dark:text-text-muted-dark">Pick your preferred install method.</p>
+		<h3 class="font-semibold text-text dark:text-text-dark">Быстрый старт</h3>
+		<p class="mt-0.5 text-sm text-text-muted dark:text-text-muted-dark">Выберите способ установки.</p>
 	</div>
 
 	<div data-install-tabs>
@@ -68,7 +73,7 @@ curl http://localhost:8080/health
 						data-active={i === 0 ? '' : undefined}
 					>
 						{m.label}
-						{m.recommended && <span class="recommended-badge">recommended</span>}
+						{m.recommended && <span class="recommended-badge">рекомендуется</span>}
 					</button>
 				))
 			}
@@ -87,18 +92,18 @@ curl http://localhost:8080/health
 <!-- Configure & run — two-column on desktop, stacked on mobile -->
 <div class="mt-4 rounded-xl border border-border bg-surface p-5 dark:border-border-dark dark:bg-surface-dark">
 	<div class="mb-4">
-		<h3 class="font-semibold text-text dark:text-text-dark">Configure &amp; run</h3>
+		<h3 class="font-semibold text-text dark:text-text-dark">Настройка и запуск</h3>
 	</div>
 	<div class="grid gap-4 md:grid-cols-2">
 		<div>
 			<p class="mb-1.5 text-sm text-text-muted dark:text-text-muted-dark">
-				Edit <code class="inline-code">goshort.toml</code>.
+				Отредактируйте <code class="inline-code">goshort.toml</code>.
 			</p>
 			<Code code={configCode} lang="toml" theme="github-dark" class="run-code" />
 		</div>
 		<div>
 			<p class="mb-1.5 text-sm text-text-muted dark:text-text-muted-dark">
-				Start the server and confirm it's live.
+				Запустите сервер и проверьте, что он отвечает.
 			</p>
 			<Code code={verifyCode} lang="bash" theme="github-dark" class="run-code" />
 		</div>
@@ -111,7 +116,7 @@ curl http://localhost:8080/health
 		target="_blank"
 		rel="noopener noreferrer"
 		class="text-brand hover:underline"
-	>Full setup guide →</a>
+	>Полное руководство →</a>
 </p>
 
 <script>

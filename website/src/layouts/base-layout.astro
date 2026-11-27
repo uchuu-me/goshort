@@ -8,14 +8,14 @@ interface Props {
 }
 
 const {
-	title = 'GoShort — Short links, fast.',
-	description = 'A self-hosted URL shortener built with Go. Fast, lightweight, and developer-friendly with REST API, CLI, and MCP support.',
+	title = 'GoShort — короткие ссылки быстро',
+	description = 'Самостоятельно размещаемый сокращатель ссылок на Go. REST API, CLI и MCP из коробки. Ваши данные — на вашем сервере.',
 	canonicalURL = new URL(Astro.url.pathname, Astro.site).href,
 } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -51,7 +51,7 @@ const {
 		</script>
 	</head>
 	<body class="bg-surface text-text dark:bg-surface-dark dark:text-text-dark">
-		<a href="#main-content" class="skip-link">Skip to content</a>
+		<a href="#main-content" class="skip-link">Перейти к содержимому</a>
 		<slot />
 	</body>
 </html>

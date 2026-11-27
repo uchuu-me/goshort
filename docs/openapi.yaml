@@ -1,16 +1,20 @@
 openapi: 3.1.0
 info:
   title: GoShort API
-  version: 0.5.0
+  version: 0.7.0
   description: |
-    Self-hosted URL shortener API.
+    Самостоятельно размещаемый сокращатель ссылок.
 
-    **Auth:** All write endpoints require `X-API-Key` header (Phase 3).
-    Public endpoints: `GET /{code}`, `GET /health`, `GET /metrics`, `GET /docs`.
+    **Авторизация:** защищённые методы требуют заголовок `X-API-Key` (если ключ задан).
+    Публичные методы: `GET /{code}`, `POST /{code}/unlock`, `GET /health`,
+    `GET /metrics`, `GET /docs`, `POST /api/v1/urls/public`.
+
+    **Возможности ссылки:** код редиректа 301/302/307/308 (по умолчанию 302),
+    пароль и срок жизни (`expires_in`).
 
 servers:
   - url: http://localhost:8080
-    description: Local development
+    description: Локальная разработка
 
 security: []
 
@@ -555,7 +559,7 @@ paths:
 
   /{code}:
     get:
-      summary: Redirect to original URL
+      summary: Редирект на исходный URL (301/302/307/308)
       operationId: redirect
       tags: [Redirect]
       parameters:
@@ -567,8 +571,8 @@ paths:
             type: string
           example: k7Xm2p
       responses:
-        "302":
-          description: Redirect to original URL
+        "301":
+          description: Постоянный редирект (если так настроено у ссылки)
           headers:
             Location:
               description: The original URL
@@ -576,6 +580,31 @@ paths:
                 type: string
                 format: uri
               example: "https://example.com/very/long/path"
+        "302":
+          description: Временный редирект (по умолчанию)
+          headers:
+            Location:
+              description: The original URL
+              schema:
+                type: string
+                format: uri
+              example: "https://example.com/very/long/path"
+        "307":
+          description: Временный редирект с сохранением метода
+        "308":
+          description: Постоянный редирект с сохранением метода
+        "401":
+          description: |
+            Ссылка защищена паролем. Браузер получает HTML-форму,
+            API-клиент с `Accept: application/json` — JSON с кодом `password_required`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: password_required
+                  message: Ссылка защищена паролем
         "404":
           description: Short code not found
           content:
@@ -585,7 +614,7 @@ paths:
               example:
                 error:
                   code: not_found
-                  message: Short URL not found
+                  message: Короткая ссылка не найдена
         "410":
           description: Short URL has expired
           content:
@@ -595,7 +624,34 @@ paths:
               example:
                 error:
                   code: expired
-                  message: This short URL has expired
+                  message: Срок действия короткой ссылки истёк
+
+  /{code}/unlock:
+    post:
+      summary: Ввод пароля для защищённой ссылки
+      operationId: unlockLink
+      tags: [Redirect]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        "303":
+          description: Пароль верный, установлена cookie и выполнен редирект
+        "401":
+          description: Неверный пароль (возвращается HTML-форма)
 
   /health:
     get:
@@ -620,14 +676,23 @@ components:
   schemas:
     UpdateURLRequest:
       type: object
-      required: [expires_in]
+      description: Частичное обновление. Непереданные поля не меняются.
       properties:
         expires_in:
           type: string
           description: |
-            New expiration duration (e.g. `1h`, `7d`, `30d`).
-            Use `"0"` to remove expiry entirely.
+            Новый срок жизни (`1h`, `7d`, `30d`). `"0"` убирает срок.
           example: "30d"
+        redirect_status:
+          type: integer
+          enum: [301, 302, 307, 308]
+          description: Новый код редиректа.
+          example: 301
+        password:
+          type: string
+          description: |
+            Новый пароль ссылки (4–128 символов). Пустая строка убирает пароль.
+          example: "секрет"
 
     BatchCreateURLRequest:
       type: object
@@ -668,6 +733,13 @@ components:
           type: string
           format: date-time
           example: "2025-06-01T12:00:00Z"
+        redirect_status:
+          type: integer
+          enum: [301, 302, 307, 308]
+          example: 302
+        password_protected:
+          type: boolean
+          example: false
         error:
           $ref: "#/components/schemas/ErrorDetail"
 
@@ -731,9 +803,21 @@ components:
         expires_in:
           type: string
           description: |
-            Optional expiry duration. Accepted values: `1h`, `7d`, `30d`, `90d`, `365d`.
-            Omit or use `"0"` for no expiry.
+            Необязательный срок жизни. Примеры: `1h`, `7d`, `30d`, `90d`, `365d`.
+            Пропустите поле или укажите `"0"`, чтобы не задавать срок.
           example: 30d
+        redirect_status:
+          type: integer
+          enum: [301, 302, 307, 308]
+          description: |
+            Код редиректа. По умолчанию 302 (не кэшируется браузером навсегда).
+          example: 302
+        password:
+          type: string
+          minLength: 4
+          maxLength: 128
+          description: Необязательный пароль для доступа к ссылке.
+          example: "секрет"
 
     CreateURLResponse:
       type: object
@@ -764,6 +848,15 @@ components:
           format: date-time
           description: Creation timestamp in RFC3339 format
           example: "2025-06-01T12:00:00Z"
+        redirect_status:
+          type: integer
+          enum: [301, 302, 307, 308]
+          description: Код редиректа ссылки
+          example: 302
+        password_protected:
+          type: boolean
+          description: true, если ссылка защищена паролем
+          example: false
 
     URL:
       type: object
@@ -798,6 +891,13 @@ components:
           format: int64
           description: Number of times this short URL was accessed
           example: 42
+        redirect_status:
+          type: integer
+          enum: [301, 302, 307, 308]
+          example: 302
+        password_protected:
+          type: boolean
+          example: false
 
     ListURLsResponse:
       type: object
@@ -838,12 +938,15 @@ components:
           enum:
             - invalid_url
             - invalid_expires
+            - invalid_redirect_status
+            - invalid_password
             - invalid_body
             - invalid_alias
             - alias_taken
             - reserved_path
             - not_found
             - expired
+            - password_required
             - unauthorized
             - rate_limited
             - batch_empty
@@ -853,8 +956,8 @@ components:
           example: invalid_url
         message:
           type: string
-          description: Human-readable error description
-          example: The URL format is invalid
+          description: Human-readable error description (на русском)
+          example: Некорректный URL
 
     ErrorResponse:
       type: object

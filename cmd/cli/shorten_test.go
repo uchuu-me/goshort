@@ -76,7 +76,7 @@ func TestRunShorten_StdinEmpty(t *testing.T) { //nolint:paralleltest // mutates 
 	if err == nil {
 		t.Fatal("expected error for empty stdin")
 	}
-	if !strings.Contains(err.Error(), "url is required") {
-		t.Errorf("error = %q, want containing 'url is required'", err.Error())
+	if !strings.Contains(err.Error(), "нужен URL") {
+		t.Errorf("error = %q, want containing 'нужен URL'", err.Error())
 	}
 }

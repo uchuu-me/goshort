@@ -8,6 +8,9 @@ type Service interface {
 	Create(ctx context.Context, req CreateRequest) (*URL, error)
 	// GetByCode retrieves a URL by its short code.
 	GetByCode(ctx context.Context, code string) (*URL, error)
+	// GetByCodeIncludingExpired retrieves a URL even if its expiry has passed.
+	// It is intended for the admin panel so expired links can be inspected or extended.
+	GetByCodeIncludingExpired(ctx context.Context, code string) (*URL, error)
 	// Delete removes a shortened URL by its short code.
 	Delete(ctx context.Context, code string) error
 	// List returns a paginated slice of URLs and the total count.
@@ -19,6 +22,8 @@ type Service interface {
 	// is reserved for batch-wide validation (empty slice, exceeds cap).
 	CreateBatch(ctx context.Context, reqs []CreateRequest) ([]BatchResult, error)
 	// Update updates mutable fields of a shortened URL.
-	// Currently only expires_in is mutable; use "0" to remove the expiry.
+	// Empty fields are left unchanged; use expires_in="0" to remove the expiry.
 	Update(ctx context.Context, code string, req UpdateRequest) (*URL, error)
+	// Stats returns aggregate link and click counters.
+	Stats(ctx context.Context) (Stats, error)
 }

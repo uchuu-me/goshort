@@ -31,73 +31,73 @@ func NewServer(svc shortener.Service, baseURL string) *Server {
 func (s *Server) register() {
 	sdkmcp.AddTool(s.server, &sdkmcp.Tool{
 		Name:        "shorten_url",
-		Description: "Create a short URL from a long URL",
+		Description: "Создать короткую ссылку",
 	}, s.handleShortenURL)
 
 	sdkmcp.AddTool(s.server, &sdkmcp.Tool{
 		Name:        "list_urls",
-		Description: "List shortened URLs with pagination",
+		Description: "Список коротких ссылок с пагинацией",
 	}, s.handleListURLs)
 
 	sdkmcp.AddTool(s.server, &sdkmcp.Tool{
 		Name:        "get_url_stats",
-		Description: "Get full stats for a short URL (click count, expiry, etc.)",
+		Description: "Полная статистика ссылки: клики, срок жизни и параметры",
 	}, s.handleGetURLStats)
 
 	sdkmcp.AddTool(s.server, &sdkmcp.Tool{
 		Name:        "delete_url",
-		Description: "Delete a shortened URL by its short code",
+		Description: "Удалить короткую ссылку по коду",
 	}, s.handleDeleteURL)
 
 	sdkmcp.AddTool(s.server, &sdkmcp.Tool{
 		Name:        "lookup_url",
-		Description: "Quickly resolve a short code to its original URL",
+		Description: "Быстро получить исходный URL по коду",
 	}, s.handleLookupURL)
 
 	sdkmcp.AddTool(s.server, &sdkmcp.Tool{
 		Name:        "batch_shorten_urls",
-		Description: "Create multiple short URLs in a single call (max 50)",
+		Description: "Создать несколько коротких ссылок за один вызов (до 50)",
 	}, s.handleBatchShortenURLs)
 
 	sdkmcp.AddTool(s.server, &sdkmcp.Tool{
 		Name:        "update_url",
-		Description: "Update the expiry of a short URL. Use expires_in='0' to remove expiry.",
+		Description: "Обновить срок жизни, код редиректа или пароль ссылки. expires_in='0' убирает срок.",
 	}, s.handleUpdateURL)
 
 	s.server.AddResource(&sdkmcp.Resource{
 		URI:         "goshort://stats/summary",
-		Name:        "GoShort Stats Summary",
-		Description: "Total URL count and top URLs by click count",
+		Name:        "Сводка GoShort",
+		Description: "Всего ссылок и топ по переходам",
 		MIMEType:    "application/json",
 	}, s.handleStatsSummary)
 
 	s.server.AddResourceTemplate(&sdkmcp.ResourceTemplate{
 		URITemplate: "goshort://urls/{code}",
-		Name:        "URL Details",
-		Description: "Full details for a shortened URL by short code",
+		Name:        "Данные ссылки",
+		Description: "Полные данные короткой ссылки по коду",
 	}, s.handleURLByCode)
 
 	s.server.AddResourceTemplate(&sdkmcp.ResourceTemplate{
 		URITemplate: "goshort://urls/{code}/qr",
-		Name:        "URL QR Code",
-		Description: "QR code PNG (256×256) for a shortened URL",
+		Name:        "QR-код ссылки",
+		Description: "QR-код PNG (256×256) для короткой ссылки",
 		MIMEType:    "image/png",
 	}, s.handleQRCode)
 
 	s.server.AddPrompt(&sdkmcp.Prompt{
 		Name:        "shorten_and_share",
-		Description: "Shorten a URL and format it for sharing on a platform",
+		Description: "Сократить URL и подготовить текст для публикации",
 		Arguments: []*sdkmcp.PromptArgument{
-			{Name: "url", Description: "URL to shorten", Required: true},
-			{Name: "platform", Description: "Target platform: slack, email, twitter", Required: false},
+			{Name: "url", Description: "URL для сокращения", Required: true},
+			{Name: "platform", Description: "Площадка: slack, email, twitter", Required: false},
 		},
 	}, handleShortenAndShare)
 
 	s.server.AddPrompt(&sdkmcp.Prompt{
 		Name:        "batch_shorten",
-		Description: "Shorten multiple URLs and return a formatted table",
+		Description: "Сократить несколько URL и вернуть таблицу",
 		Arguments: []*sdkmcp.PromptArgument{
-			{Name: "urls", Description: "Newline-separated list of URLs to shorten", Required: true},
+			{Name: "urls", Description: "Список URL по одному в строке", Required: true},
 		},
 	}, handleBatchShorten)
 }
@@ -123,7 +123,7 @@ func (s *Server) RunHTTP(ctx context.Context, addr, apiKey string) error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	go func() { //nolint:gosec // shutdown uses context.Background intentionally — parent ctx is already canceled
+	go func() { //nolint:gosec // shutdown uses context.Background intentionally вЂ” parent ctx is already canceled
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second) //nolint:contextcheck
 		defer cancel()

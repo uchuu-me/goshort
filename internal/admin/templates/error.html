@@ -1,0 +1,15 @@
+{{define "content"}}
+<section class="error-page">
+  <p class="error-code">{{.Status}}</p>
+  <h1>{{.Heading}}</h1>
+  <p class="muted">{{.Message}}</p>
+  <div class="row gap">
+    {{if .User}}
+      <a class="btn btn-primary" href="{{if .User.IsAdmin}}/admin{{else}}/dashboard{{end}}">На главную</a>
+    {{else}}
+      <a class="btn btn-primary" href="/login">Войти</a>
+    {{end}}
+    <a class="btn btn-ghost" href="/">На стартовую</a>
+  </div>
+</section>
+{{end}}

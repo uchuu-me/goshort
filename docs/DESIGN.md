@@ -720,7 +720,9 @@ if config.CDN.Enabled {
 }
 ```
 
-> 💡 **Advanced (future):** Could support both — `301` for URLs explicitly marked as permanent by the user, `302` for everything else. Over-engineering for now.
+> 💡 **Implemented in Phase 7:** each link stores `redirect_status` (301/302/307/308).
+> 302 remains the default because it preserves click analytics; 301/308 are opt-in.
+> Link passwords and admin-editable defaults are part of the same phase.
 
 ---
 

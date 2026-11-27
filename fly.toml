@@ -10,7 +10,7 @@ primary_region = 'sin'
   dockerfile = 'Dockerfile'
 
 [env]
-  GOSHORT_CACHE_DRIVER = 'memory'
+  GOSHORT_CACHE_DRIVER = 'none'
   GOSHORT_LOGGING_FORMAT = 'json'
   GOSHORT_LOGGING_LEVEL = 'info'
   GOSHORT_SERVER_BASE_URL = 'https://goshort.app'

@@ -6,34 +6,39 @@ interface FAQItem {
 
 const items: FAQItem[] = [
 	{
-		question: 'Is it free?',
+		question: 'Это бесплатно?',
 		answer:
-			'Yes. GoShort is MIT-licensed open source — self-host it for free on any server. The live demo at goshort.ngockhoi96.dev runs on a shared instance with a 5 req/min rate limit.',
+			'Да. GoShort распространяется по лицензии MIT — разворачивайте на своём сервере бесплатно. Демо на goshort.ngockhoi96.dev работает с ограничением 5 запросов в минуту.',
 	},
 	{
-		question: 'Can I use my own domain for short links?',
+		question: 'Можно использовать свой домен?',
 		answer:
-			'Yes. Set base_url in goshort.toml to your domain (e.g. https://go.yourco.com) and all generated links use it. Bring your own TLS via Caddy or any reverse proxy.',
+			'Да. Укажите base_url в goshort.toml (например, https://go.example.com) — все ссылки будут строиться от него. TLS настраивается через Caddy или любой reverse proxy.',
 	},
 	{
-		question: 'Does it support custom aliases like /my-link?',
+		question: 'Поддерживаются свои короткие адреса?',
 		answer:
-			'Yes, via the authenticated REST API or CLI: POST /api/v1/urls with a custom_alias field, or goshort-cli shorten --alias my-link. The public demo widget uses auto-generated codes only.',
+			'Да, через API или CLI: POST /api/v1/urls с полем custom_alias либо goshort-cli shorten --alias my-link. Публичный виджет на лендинге создаёт только автогенерируемые коды.',
 	},
 	{
-		question: 'How many URLs can I store?',
+		question: 'Сколько ссылок можно хранить?',
 		answer:
-			'Limited only by disk space. SQLite handles millions of rows without issue. For very high write throughput, a PostgreSQL backend is on the roadmap.',
+			'Ограничение — только диск. SQLite спокойно держит миллионы строк. Для очень высокой нагрузки на запись в планах PostgreSQL.',
 	},
 	{
-		question: 'Do you track my URLs or collect analytics?',
+		question: 'Вы собираете аналитику?',
 		answer:
-			'No tracking, no ads, no third-party scripts. The public instance counts clicks per link — nothing else. Self-hosted instances are entirely under your control.',
+			'Нет трекинга, рекламы и сторонних скриптов. Считаются только переходы по каждой ссылке. На своём сервере вы полностью контролируете данные.',
 	},
 	{
-		question: 'What happens to links after 30 days on the public demo?',
+		question: 'Что происходит со ссылками через 30 дней в демо?',
 		answer:
-			'Public links expire after 30 days and return 410 Gone on access. Self-hosted instances let you set any expiry — or no expiry at all.',
+			'Публичные ссылки истекают через 30 дней и возвращают 410 Gone. В своём экземпляре срок задаётся при создании или в админке — вплоть до бессрочного.',
+	},
+	{
+		question: 'Можно защитить ссылку паролем?',
+		answer:
+			'Да. Укажите password при создании через API, CLI, MCP или в админке. Браузер покажет форму ввода пароля, а API-клиенты могут передавать заголовок X-Link-Password.',
 	},
 ];
 ---

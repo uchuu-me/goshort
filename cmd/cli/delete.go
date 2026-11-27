@@ -9,7 +9,7 @@ import (
 
 var deleteCmd = &cobra.Command{
 	Use:   "delete <code>",
-	Short: "Delete a short URL",
+	Short: "Удалить короткую ссылку",
 	Args:  cobra.ExactArgs(1),
 	RunE:  runDelete,
 }
@@ -24,6 +24,6 @@ func runDelete(cmd *cobra.Command, args []string) error {
 	if err := client.DeleteURL(cmd.Context(), code); err != nil {
 		return err
 	}
-	fmt.Printf("Deleted short URL: %s\n", code)
+	fmt.Printf("Короткая ссылка удалена: %s\n", code)
 	return nil
 }

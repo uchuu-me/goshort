@@ -22,11 +22,22 @@ const (
 var aliasRe = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$`)
 
 // reservedPaths are the lowercase names that conflict with built-in routes.
+// Admin, auth and MCP routes are included so a short code can never shadow them.
 var reservedPaths = map[string]struct{}{
-	"api":     {},
-	"health":  {},
-	"metrics": {},
-	"docs":    {},
+	"admin":       {},
+	"api":         {},
+	"dashboard":   {},
+	"docs":        {},
+	"favicon.ico": {},
+	"health":      {},
+	"login":       {},
+	"logout":      {},
+	"mcp":         {},
+	"metrics":     {},
+	"register":    {},
+	"robots.txt":  {},
+	"sitemap.xml": {},
+	"static":      {},
 }
 
 // privateNets covers RFC-1918 private ranges, loopback, and link-local blocks.
@@ -177,5 +188,31 @@ func ValidateExpiresIn(expiresIn string) error {
 		)
 	}
 
+	return nil
+}
+
+// ValidateRedirectStatus checks that status is a supported redirect code.
+// Only 301, 302, 307 and 308 make sense for a short link.
+func ValidateRedirectStatus(status int) error {
+	switch status {
+	case StatusMovedPermanently, StatusFound, StatusTemporaryRedirect, StatusPermanentRedirect:
+		return nil
+	default:
+		return fmt.Errorf("validate redirect_status: %d is not one of 301, 302, 307, 308: %w",
+			status, ErrInvalidRedirectStatus)
+	}
+}
+
+// ValidateLinkPassword checks the optional password attached to a short link.
+// An empty password means "no protection"; non-empty values must be 4-128 chars.
+func ValidateLinkPassword(password string) error {
+	if password == "" {
+		return nil
+	}
+	n := len([]rune(password))
+	if n < 4 || n > 128 {
+		return fmt.Errorf("validate password: length %d out of range [4, 128]: %w",
+			n, ErrInvalidPassword)
+	}
 	return nil
 }

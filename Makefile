@@ -8,6 +8,9 @@ LDFLAGS       := -ldflags="-s -w -X main.version=$(VERSION)"
 CMD_SERVER := ./cmd/server
 CMD_CLI    := ./cmd/cli
 
+# Modernc SQLite is pure Go; keep releases and local builds CGO-free by default.
+CGO_ENABLED ?= 0
+
 $(shell mkdir -p $(BIN_DIR))
 
 .DEFAULT_GOAL := help
@@ -21,9 +24,9 @@ help: ## Show this help
 .PHONY: build build/server build/cli
 build: build/server build/cli ## Build all binaries
 build/server: ## Build the server binary (goshort)
-	go build $(LDFLAGS) -o $(BINARY_SERVER) $(CMD_SERVER)
+	CGO_ENABLED=$(CGO_ENABLED) go build $(LDFLAGS) -o $(BINARY_SERVER) $(CMD_SERVER)
 build/cli: ## Build the CLI binary (goshort-cli)
-	go build $(LDFLAGS) -o $(BINARY_CLI) $(CMD_CLI)
+	CGO_ENABLED=$(CGO_ENABLED) go build $(LDFLAGS) -o $(BINARY_CLI) $(CMD_CLI)
 
 # ── Run ───────────────────────────────────────────
 

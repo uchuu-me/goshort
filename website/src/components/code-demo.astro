@@ -1,36 +1,41 @@
 ---
 import { Code } from 'astro:components';
 
-const apiCode = `# Public — no auth, 30-day expiry
+const apiCode = `# Публичный метод — без ключа, срок 30 дней
 curl -X POST https://goshort.app/api/v1/urls/public \\
   -H "Content-Type: application/json" \\
   -d '{"url":"https://github.com/anIcedAntFA/goshort"}'
 
-# Authenticated — custom alias, any expiry
+# С API-ключом — свой адрес, пароль и редирект 301
 curl -X POST https://goshort.app/api/v1/urls \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: your-api-key" \\
-  -d '{"url":"https://github.com/anIcedAntFA/goshort","custom_alias":"goshort","expires_in":"365d"}'
+  -d '{"url":"https://github.com/anIcedAntFA/goshort","custom_alias":"goshort","redirect_status":301,"password":"secret","expires_in":"365d"}'
 
 # 201 Created
 {
   "short_code": "goshort",
   "short_url": "https://goshort.app/goshort",
   "original_url": "https://github.com/anIcedAntFA/goshort",
+  "redirect_status": 301,
+  "password_protected": true,
   "expires_at": "2027-05-16T00:00:00Z"
 }`;
 
-const cliCode = `# Install (requires Go 1.22+)
+const cliCode = `# Установка (нужен Go 1.22+)
 go install github.com/anIcedAntFA/goshort/cmd/cli@latest
 
-# Create a short link
+# Создать короткую ссылку
 goshort-cli shorten https://github.com/anIcedAntFA/goshort
-# Short URL: https://goshort.app/k7Xm2p
+# Ссылка: https://goshort.app/k7Xm2p
 
-# List all links
+# Пароль, редирект и срок жизни
+goshort-cli shorten https://example.com --password secret --redirect-status 301 --expires 30d
+
+# Список ссылок
 goshort-cli list
 
-# Authenticated commands use GOSHORT_API_KEY env var
+# Для защищённых методов задайте GOSHORT_API_KEY
 export GOSHORT_API_KEY=your-secret-key`;
 
 const mcpCode = `// Claude Code / Claude Desktop  →  .mcp.json
@@ -44,7 +49,7 @@ const mcpCode = `// Claude Code / Claude Desktop  →  .mcp.json
   }
 }
 
-// Cursor  →  .cursor/mcp.json  (identical format)
+// Cursor  →  .cursor/mcp.json  (тот же формат)
 {
   "mcpServers": {
     "goshort": {
@@ -55,7 +60,7 @@ const mcpCode = `// Claude Code / Claude Desktop  →  .mcp.json
   }
 }
 
-// Remote HTTP — connect to any deployed instance
+// Удалённый HTTP — подключение к любому развёрнутому экземпляру
 // claude mcp add goshort-remote \\
 //   --transport http https://goshort.app/mcp \\
 //   --header "X-API-Key: your-api-key"`;

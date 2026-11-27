@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"github.com/anIcedAntFA/goshort/internal/passhash"
 )
 
 // ServiceImpl implements the Service interface.
@@ -14,6 +16,11 @@ type ServiceImpl struct {
 	encoder Encoder
 	preview PreviewFetcher
 	checker URLChecker
+
+	// defaultStatus/defaultExpiry are optional runtime providers wired to the
+	// admin-editable settings. They are read on every Create call.
+	defaultStatus func() int
+	defaultExpiry func() string
 }
 
 // compile-time interface check.
@@ -23,6 +30,13 @@ var _ Service = (*ServiceImpl)(nil)
 // preview fetcher, and URL safety checker.
 func NewService(store Storage, enc Encoder, preview PreviewFetcher, checker URLChecker) *ServiceImpl {
 	return &ServiceImpl{store: store, encoder: enc, preview: preview, checker: checker}
+}
+
+// SetDefaults wires runtime defaults for redirect status and expiry.
+// Passing nil disables the corresponding provider.
+func (s *ServiceImpl) SetDefaults(status func() int, expiry func() string) {
+	s.defaultStatus = status
+	s.defaultExpiry = expiry
 }
 
 // Create validates the request, resolves the short code, and persists the URL.
@@ -42,17 +56,47 @@ func (s *ServiceImpl) Create(ctx context.Context, req CreateRequest) (*URL, erro
 		return nil, err
 	}
 
+	status := DefaultRedirectStatus
+	if s.defaultStatus != nil {
+		if configured := s.defaultStatus(); configured != 0 {
+			status = configured
+		}
+	}
+	if req.RedirectStatus != 0 {
+		status = req.RedirectStatus
+	}
+	if err := ValidateRedirectStatus(status); err != nil {
+		return nil, err
+	}
+
+	expiresIn := req.ExpiresIn
+	if expiresIn == "" && s.defaultExpiry != nil {
+		expiresIn = s.defaultExpiry()
+	}
+
 	var expiresAt *time.Time
-	if req.ExpiresIn != "" {
-		if err := ValidateExpiresIn(req.ExpiresIn); err != nil {
+	if expiresIn != "" && expiresIn != "0" {
+		if err := ValidateExpiresIn(expiresIn); err != nil {
 			return nil, err
 		}
-		dur, err := parseExpiresIn(req.ExpiresIn)
+		dur, err := parseExpiresIn(expiresIn)
 		if err != nil {
 			return nil, err
 		}
 		t := time.Now().Add(dur)
 		expiresAt = &t
+	}
+
+	var passwordHash string
+	if req.Password != "" {
+		if err := ValidateLinkPassword(req.Password); err != nil {
+			return nil, err
+		}
+		hash, err := passhash.Hash(req.Password)
+		if err != nil {
+			return nil, fmt.Errorf("hash link password: %w", err)
+		}
+		passwordHash = hash
 	}
 
 	shortCode, isCustom, err := s.resolveCode(ctx, req.CustomAlias)
@@ -63,12 +107,15 @@ func (s *ServiceImpl) Create(ctx context.Context, req CreateRequest) (*URL, erro
 	title, desc, _ := s.preview.Fetch(ctx, req.URL)
 
 	created, err := s.store.CreateURL(ctx, &CreateParams{
-		ShortCode:   shortCode,
-		OriginalURL: req.URL,
-		IsCustom:    isCustom,
-		ExpiresAt:   expiresAt,
-		Title:       title,
-		Description: desc,
+		ShortCode:      shortCode,
+		OriginalURL:    req.URL,
+		IsCustom:       isCustom,
+		ExpiresAt:      expiresAt,
+		Title:          title,
+		Description:    desc,
+		RedirectStatus: status,
+		PasswordHash:   passwordHash,
+		OwnerID:        req.OwnerID,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create url: %w", err)
@@ -126,6 +173,15 @@ func (s *ServiceImpl) GetByCode(ctx context.Context, code string) (*URL, error) 
 	return u, nil
 }
 
+// GetByCodeIncludingExpired retrieves a URL regardless of its expiry.
+func (s *ServiceImpl) GetByCodeIncludingExpired(ctx context.Context, code string) (*URL, error) {
+	u, err := s.store.GetByCode(ctx, code)
+	if err != nil {
+		return nil, fmt.Errorf("get by code: %w", err)
+	}
+	return u, nil
+}
+
 // Delete removes a URL by its short code.
 func (s *ServiceImpl) Delete(ctx context.Context, code string) error {
 	if err := s.store.DeleteByCode(ctx, code); err != nil {
@@ -142,18 +198,53 @@ func (s *ServiceImpl) List(ctx context.Context, opts ListOptions) ([]URL, int, e
 	if opts.PerPage <= 0 {
 		opts.PerPage = 20
 	}
+	if opts.PerPage > 100 {
+		opts.PerPage = 100
+	}
 
-	urls, err := s.store.ListURLs(ctx, opts.PerPage, (opts.Page-1)*opts.PerPage)
+	limit, offset := opts.PerPage, (opts.Page-1)*opts.PerPage
+
+	var (
+		urls  []URL
+		total int
+		err   error
+	)
+	if opts.OwnerID != nil {
+		urls, err = s.store.ListURLsByOwner(ctx, *opts.OwnerID, limit, offset)
+		if err != nil {
+			return nil, 0, fmt.Errorf("list: %w", err)
+		}
+		total, err = s.store.CountURLsByOwner(ctx, *opts.OwnerID)
+		if err != nil {
+			return nil, 0, fmt.Errorf("list count: %w", err)
+		}
+		return urls, total, nil
+	}
+
+	urls, err = s.store.ListURLs(ctx, limit, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list: %w", err)
 	}
 
-	total, err := s.store.CountURLs(ctx)
+	total, err = s.store.CountURLs(ctx)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list count: %w", err)
 	}
 
 	return urls, total, nil
+}
+
+// Stats returns aggregate counters used by dashboards and MCP resources.
+func (s *ServiceImpl) Stats(ctx context.Context) (Stats, error) {
+	total, err := s.store.CountURLs(ctx)
+	if err != nil {
+		return Stats{}, fmt.Errorf("stats count: %w", err)
+	}
+	clicks, err := s.store.TotalClicks(ctx)
+	if err != nil {
+		return Stats{}, fmt.Errorf("stats clicks: %w", err)
+	}
+	return Stats{Links: total, TotalClicks: clicks}, nil
 }
 
 // IncrementClicks atomically increments the click counter for a URL.
@@ -190,21 +281,72 @@ func (s *ServiceImpl) CreateBatch(ctx context.Context, reqs []CreateRequest) ([]
 // Update updates mutable fields of a shortened URL.
 // Use ExpiresIn="0" to remove the expiry (set to null).
 func (s *ServiceImpl) Update(ctx context.Context, code string, req UpdateRequest) (*URL, error) {
-	var expiresAt *time.Time
-
-	if req.ExpiresIn != "0" {
+	// Validate the supplied fields before touching storage so malformed input
+	// is reported even when the code does not exist.
+	if req.ExpiresIn != "" && req.ExpiresIn != "0" {
 		if err := ValidateExpiresIn(req.ExpiresIn); err != nil {
 			return nil, err
 		}
-		dur, err := parseExpiresIn(req.ExpiresIn)
-		if err != nil {
+		if _, err := parseExpiresIn(req.ExpiresIn); err != nil {
 			return nil, err
 		}
-		t := time.Now().Add(dur)
-		expiresAt = &t
+	}
+	if req.RedirectStatus != 0 {
+		if err := ValidateRedirectStatus(req.RedirectStatus); err != nil {
+			return nil, err
+		}
+	}
+	if req.Password != nil && *req.Password != "" {
+		if err := ValidateLinkPassword(*req.Password); err != nil {
+			return nil, err
+		}
 	}
 
-	u, err := s.store.UpdateExpiry(ctx, code, expiresAt)
+	current, err := s.store.GetByCode(ctx, code)
+	if err != nil {
+		return nil, fmt.Errorf("update: %w", err)
+	}
+
+	expiresAt := current.ExpiresAt
+	if req.ExpiresIn != "" {
+		if req.ExpiresIn == "0" {
+			expiresAt = nil
+		} else {
+			dur, err := parseExpiresIn(req.ExpiresIn)
+			if err != nil {
+				return nil, err
+			}
+			t := time.Now().Add(dur)
+			expiresAt = &t
+		}
+	}
+
+	status := current.RedirectStatus
+	if req.RedirectStatus != 0 {
+		status = req.RedirectStatus
+	}
+	if status == 0 {
+		status = DefaultRedirectStatus
+	}
+
+	passwordHash := current.PasswordHash
+	if req.Password != nil {
+		if *req.Password == "" {
+			passwordHash = ""
+		} else {
+			hash, err := passhash.Hash(*req.Password)
+			if err != nil {
+				return nil, fmt.Errorf("hash link password: %w", err)
+			}
+			passwordHash = hash
+		}
+	}
+
+	u, err := s.store.UpdateURL(ctx, code, &UpdateParams{
+		ExpiresAt:      expiresAt,
+		RedirectStatus: status,
+		PasswordHash:   passwordHash,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("update: %w", err)
 	}

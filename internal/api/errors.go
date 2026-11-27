@@ -30,58 +30,68 @@ func respondError(w http.ResponseWriter, err error) {
 	case errors.Is(err, shortener.ErrNotFound):
 		respondJSON(w, http.StatusNotFound, errorResponse{Error: errorDetail{
 			Code:    "not_found",
-			Message: "Short URL not found",
+			Message: "Короткая ссылка не найдена",
 		}})
 	case errors.Is(err, shortener.ErrExpired):
 		respondJSON(w, http.StatusGone, errorResponse{Error: errorDetail{
 			Code:    "expired",
-			Message: "This short URL has expired",
+			Message: "Срок действия короткой ссылки истёк",
 		}})
 	case errors.Is(err, shortener.ErrAliasTaken):
 		respondJSON(w, http.StatusConflict, errorResponse{Error: errorDetail{
 			Code:    "alias_taken",
-			Message: "The requested alias is already in use",
+			Message: "Этот короткий адрес уже занят",
 		}})
 	case errors.Is(err, shortener.ErrReservedPath):
 		respondJSON(w, http.StatusUnprocessableEntity, errorResponse{Error: errorDetail{
 			Code:    "reserved_path",
-			Message: "The alias is a reserved path",
+			Message: "Этот короткий адрес зарезервирован системой",
 		}})
 	case errors.Is(err, shortener.ErrInvalidURL):
 		respondJSON(w, http.StatusBadRequest, errorResponse{Error: errorDetail{
 			Code:    "invalid_url",
-			Message: "The URL format is invalid",
+			Message: "Некорректный URL",
 		}})
 	case errors.Is(err, shortener.ErrInvalidAlias):
 		respondJSON(w, http.StatusUnprocessableEntity, errorResponse{Error: errorDetail{
 			Code:    "invalid_alias",
-			Message: "The alias format is invalid",
+			Message: "Некорректный короткий адрес: 3–30 символов, буквы, цифры и дефис внутри",
 		}})
 	case errors.Is(err, shortener.ErrInvalidExpires):
 		respondJSON(w, http.StatusBadRequest, errorResponse{Error: errorDetail{
 			Code:    "invalid_expires",
-			Message: "The expires_in duration is invalid",
+			Message: "Некорректный срок жизни: используйте, например, 24h или 30d",
+		}})
+	case errors.Is(err, shortener.ErrInvalidRedirectStatus):
+		respondJSON(w, http.StatusBadRequest, errorResponse{Error: errorDetail{
+			Code:    "invalid_redirect_status",
+			Message: "Код редиректа должен быть 301, 302, 307 или 308",
+		}})
+	case errors.Is(err, shortener.ErrInvalidPassword):
+		respondJSON(w, http.StatusBadRequest, errorResponse{Error: errorDetail{
+			Code:    "invalid_password",
+			Message: "Пароль ссылки должен содержать от 4 до 128 символов",
 		}})
 	case errors.Is(err, shortener.ErrBatchTooLarge):
 		respondJSON(w, http.StatusBadRequest, errorResponse{Error: errorDetail{
 			Code:    "batch_too_large",
-			Message: "Batch exceeds maximum of 50 items",
+			Message: "Пакет не может содержать больше 50 ссылок",
 		}})
 	case errors.Is(err, shortener.ErrBatchEmpty):
 		respondJSON(w, http.StatusBadRequest, errorResponse{Error: errorDetail{
 			Code:    "batch_empty",
-			Message: "Batch must contain at least one item",
+			Message: "Пакет должен содержать хотя бы одну ссылку",
 		}})
 	case errors.Is(err, shortener.ErrUnsafeURL):
 		respondJSON(w, http.StatusUnprocessableEntity, errorResponse{Error: errorDetail{
 			Code:    "unsafe_url",
-			Message: "The URL has been flagged as unsafe",
+			Message: "Ссылка помечена как небезопасная",
 		}})
 	default:
-		slog.Error("internal server error", "error", err)
+		slog.Error("внутренняя ошибка сервера", "error", err)
 		respondJSON(w, http.StatusInternalServerError, errorResponse{Error: errorDetail{
 			Code:    "internal_error",
-			Message: "An internal error occurred",
+			Message: "Внутренняя ошибка сервера",
 		}})
 	}
 }
@@ -90,18 +100,22 @@ func respondError(w http.ResponseWriter, err error) {
 func toErrorDetail(err error) *errorDetail {
 	switch {
 	case errors.Is(err, shortener.ErrInvalidURL):
-		return &errorDetail{Code: "invalid_url", Message: "The URL format is invalid"}
+		return &errorDetail{Code: "invalid_url", Message: "Некорректный URL"}
 	case errors.Is(err, shortener.ErrAliasTaken):
-		return &errorDetail{Code: "alias_taken", Message: "The requested alias is already in use"}
+		return &errorDetail{Code: "alias_taken", Message: "Этот короткий адрес уже занят"}
 	case errors.Is(err, shortener.ErrReservedPath):
-		return &errorDetail{Code: "reserved_path", Message: "The alias is a reserved path"}
+		return &errorDetail{Code: "reserved_path", Message: "Этот короткий адрес зарезервирован системой"}
 	case errors.Is(err, shortener.ErrInvalidAlias):
-		return &errorDetail{Code: "invalid_alias", Message: "The alias format is invalid"}
+		return &errorDetail{Code: "invalid_alias", Message: "Некорректный короткий адрес"}
 	case errors.Is(err, shortener.ErrInvalidExpires):
-		return &errorDetail{Code: "invalid_expires", Message: "The expires_in duration is invalid"}
+		return &errorDetail{Code: "invalid_expires", Message: "Некорректный срок жизни"}
+	case errors.Is(err, shortener.ErrInvalidRedirectStatus):
+		return &errorDetail{Code: "invalid_redirect_status", Message: "Некорректный код редиректа"}
+	case errors.Is(err, shortener.ErrInvalidPassword):
+		return &errorDetail{Code: "invalid_password", Message: "Некорректный пароль ссылки"}
 	case errors.Is(err, shortener.ErrUnsafeURL):
-		return &errorDetail{Code: "unsafe_url", Message: "The URL has been flagged as unsafe"}
+		return &errorDetail{Code: "unsafe_url", Message: "Ссылка помечена как небезопасная"}
 	default:
-		return &errorDetail{Code: "internal_error", Message: "An internal error occurred"}
+		return &errorDetail{Code: "internal_error", Message: "Внутренняя ошибка сервера"}
 	}
 }

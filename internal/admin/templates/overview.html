@@ -1,0 +1,129 @@
+{{define "content"}}
+<section class="page-head">
+  <div>
+    <h2>{{if .IsAdmin}}Обзор системы{{else}}Ваши ссылки{{end}}</h2>
+    <p class="muted">
+      {{if .IsAdmin}}Ключевые показатели, быстрые действия и последние ссылки.
+      {{else}}Создавайте короткие ссылки и управляйте ими.{{end}}
+    </p>
+  </div>
+  <div class="row gap">
+    <a class="btn btn-primary" href="{{if .IsAdmin}}/admin/links{{else}}/dashboard/links{{end}}">Все ссылки</a>
+  </div>
+</section>
+
+<div class="stat-grid">
+  <div class="stat">
+    <span class="stat-label">Ссылок</span>
+    <strong class="stat-value">{{.Stats.Links}}</strong>
+    <span class="stat-hint">{{if .IsAdmin}}всего в системе{{else}}принадлежит вам{{end}}</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Переходов</span>
+    <strong class="stat-value">{{.Stats.TotalClicks}}</strong>
+    <span class="stat-hint">{{if .IsAdmin}}по всем ссылкам{{else}}по показанным ссылкам{{end}}</span>
+  </div>
+  {{if .IsAdmin}}
+    <div class="stat">
+      <span class="stat-label">Пользователей</span>
+      <strong class="stat-value">{{.UserCount}}</strong>
+      <span class="stat-hint">{{.SessionCount}} активных сессий</span>
+    </div>
+  {{end}}
+  <div class="stat">
+    <span class="stat-label">Регистрация</span>
+    <strong class="stat-value stat-text">{{if .RegistrationEnabled}}включена{{else}}отключена{{end}}</strong>
+    <span class="stat-hint">по умолчанию отключена</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Link previews</span>
+    <strong class="stat-value stat-text">{{if .PreviewsEnabled}}включены{{else}}отключены{{end}}</strong>
+    <span class="stat-hint">заголовок и описание страницы</span>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h3>Быстро создать ссылку</h3>
+    <span class="badge">302 по умолчанию</span>
+  </div>
+  <form method="post" action="{{if .IsAdmin}}/admin/links{{else}}/dashboard/links{{end}}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+    <label class="field span-2">
+      <span>Длинный URL</span>
+      <input type="url" name="url" required placeholder="https://example.com/very/long/path">
+    </label>
+    <label class="field">
+      <span>Короткий адрес <em>необязательно</em></span>
+      <input type="text" name="custom_alias" placeholder="my-link" pattern="[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]">
+    </label>
+    <label class="field">
+      <span>Срок жизни <em>по умолчанию {{.DefaultExpiry}}</em></span>
+      <input type="text" name="expires_in" placeholder="например 30d; 0 — бессрочно">
+    </label>
+    <label class="field">
+      <span>Редирект</span>
+      <select name="redirect_status">
+        <option value="302" {{if eq .DefaultStatus 302}}selected{{end}}>302 — временный (рекомендуется)</option>
+        <option value="301" {{if eq .DefaultStatus 301}}selected{{end}}>301 — постоянный</option>
+        <option value="307" {{if eq .DefaultStatus 307}}selected{{end}}>307 — временный</option>
+        <option value="308" {{if eq .DefaultStatus 308}}selected{{end}}>308 — постоянный</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Пароль <em>необязательно</em></span>
+      <input type="password" name="password" minlength="4" maxlength="128" autocomplete="new-password" placeholder="защита ссылки">
+    </label>
+    <div class="form-actions span-2">
+      <button class="btn btn-primary" type="submit">Создать ссылку</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h3>{{if .IsAdmin}}Последние ссылки{{else}}Последние ваши ссылки{{end}}</h3>
+    <a class="link" href="{{if .IsAdmin}}/admin/links{{else}}/dashboard/links{{end}}">Открыть список →</a>
+  </div>
+  {{if .Recent}}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Короткая</th>
+            <th>Куда ведёт</th>
+            <th>Редирект</th>
+            <th>Пароль</th>
+            <th class="num">Клики</th>
+            <th>Создана</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Recent}}
+            <tr>
+              <td>
+                <a class="code" href="{{.ShortURL}}" target="_blank" rel="noopener">{{.Code}}</a>
+                {{if .IsCustom}}<span class="badge badge-muted">свой</span>{{end}}
+              </td>
+              <td class="url-cell" title="{{.OriginalURL}}">
+                {{if .Title}}<strong class="url-title">{{.Title}}</strong>{{end}}
+                <span class="url">{{.OriginalURL}}</span>
+              </td>
+              <td><span class="badge">{{.Status}}</span></td>
+              <td>{{if .HasPassword}}<span class="badge badge-warn">да</span>{{else}}<span class="muted">нет</span>{{end}}</td>
+              <td class="num">{{.Clicks}}</td>
+              <td class="nowrap">{{.CreatedAt}}{{if .Expired}}<span class="badge badge-danger">истекла</span>{{end}}</td>
+              <td class="actions">
+                <a class="btn btn-ghost btn-sm" href="{{if $.IsAdmin}}/admin{{else}}/dashboard{{end}}/links/{{.Code}}">Изменить</a>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <p class="empty">Пока нет ссылок. Создайте первую с помощью формы выше.</p>
+  {{end}}
+</section>
+{{end}}

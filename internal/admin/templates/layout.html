@@ -1,0 +1,109 @@
+{{define "layout"}}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{.Title}} — {{.Site}}</title>
+  <link rel="stylesheet" href="/admin/static/admin.css">
+</head>
+<body>
+{{if .User}}
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/admin">
+        <span class="brand-mark">GS</span>
+        <span class="brand-text">
+          <strong>{{.Site}}</strong>
+          <small>панель управления</small>
+        </span>
+      </a>
+
+      <nav class="nav">
+        {{if .User.IsAdmin}}
+          <a class="nav-item {{if eq .Active "overview"}}is-active{{end}}" href="/admin">
+            <span class="nav-icon">◧</span> Обзор
+          </a>
+          <a class="nav-item {{if eq .Active "admin-links"}}is-active{{end}}" href="/admin/links">
+            <span class="nav-icon">↗</span> Ссылки
+          </a>
+          <a class="nav-item {{if eq .Active "admin-users"}}is-active{{end}}" href="/admin/users">
+            <span class="nav-icon">◎</span> Пользователи
+          </a>
+          <a class="nav-item {{if eq .Active "admin-settings"}}is-active{{end}}" href="/admin/settings">
+            <span class="nav-icon">⚙</span> Настройки
+          </a>
+          <a class="nav-item {{if eq .Active "admin-help"}}is-active{{end}}" href="/admin/help">
+            <span class="nav-icon">?</span> Справка
+          </a>
+        {{end}}
+        <a class="nav-item {{if eq .Active "dashboard"}}is-active{{end}}" href="/dashboard">
+          <span class="nav-icon">◇</span> Мои ссылки
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="user-chip">
+          <span class="avatar">{{printf "%.1s" .User.Email}}</span>
+          <span class="user-meta">
+            <strong>{{.User.Email}}</strong>
+            <small>{{roleLabel .User.Role}}</small>
+          </span>
+        </div>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <button class="btn btn-ghost btn-block" type="submit">Выйти</button>
+        </form>
+        <p class="version">v{{.Version}}</p>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">{{.Site}}</p>
+          <h1 class="topbar-title">{{.Title}}</h1>
+        </div>
+        <a class="btn btn-ghost" href="/docs" target="_blank" rel="noopener">API‑документация</a>
+      </header>
+
+      <main class="container">
+        {{if .Flash}}<div class="flash flash-ok" role="status">{{.Flash}}</div>{{end}}
+        {{if .FlashError}}<div class="flash flash-err" role="alert">{{.FlashError}}</div>{{end}}
+        {{template "content" .}}
+      </main>
+    </div>
+  </div>
+{{else}}
+  <div class="auth-shell">
+    <main class="auth-main">
+      <a class="brand auth-brand" href="/">
+        <span class="brand-mark">GS</span>
+        <span class="brand-text"><strong>{{.Site}}</strong><small>короткие ссылки</small></span>
+      </a>
+      {{if .Flash}}<div class="flash flash-ok" role="status">{{.Flash}}</div>{{end}}
+      {{if .FlashError}}<div class="flash flash-err" role="alert">{{.FlashError}}</div>{{end}}
+      {{template "content" .}}
+      <p class="auth-foot">GoShort · v{{.Version}} · <a href="/docs">API</a></p>
+    </main>
+  </div>
+{{end}}
+<script>
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-copy]');
+    if (!button) return;
+    var value = button.getAttribute('data-copy');
+    if (!value || !navigator.clipboard) return;
+    navigator.clipboard.writeText(value).then(function () {
+      var old = button.textContent;
+      button.textContent = 'Скопировано';
+      setTimeout(function () { button.textContent = old; }, 1200);
+    });
+  });
+  document.addEventListener('submit', function (event) {
+    var message = event.target.getAttribute('data-confirm');
+    if (message && !window.confirm(message)) event.preventDefault();
+  });
+</script>
+</body>
+</html>{{end}}

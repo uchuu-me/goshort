@@ -1,0 +1,82 @@
+{{define "content"}}
+<section class="page-head">
+  <div>
+    <h2>Ссылка {{.Link.Code}}</h2>
+    <p class="muted">
+      <a class="link" href="{{.Link.ShortURL}}" target="_blank" rel="noopener">{{.Link.ShortURL}}</a>
+      <button class="copy" type="button" data-copy="{{.Link.ShortURL}}" title="Скопировать">⧉</button>
+    </p>
+  </div>
+  <a class="btn btn-ghost" href="{{.BackPath}}">← К списку</a>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h3>Параметры</h3></div>
+    <dl class="details">
+      <dt>Куда ведёт</dt>
+      <dd class="break">{{.Link.OriginalURL}}</dd>
+      {{if .Link.Title}}<dt>Заголовок</dt><dd>{{.Link.Title}}</dd>{{end}}
+      {{if .Link.Description}}<dt>Описание</dt><dd>{{.Link.Description}}</dd>{{end}}
+      <dt>Создана</dt><dd>{{.Link.CreatedAt}}</dd>
+      <dt>Истекает</dt><dd>{{.Link.ExpiresAt}}{{if .Link.Expired}} <span class="badge badge-danger">истекла</span>{{end}}</dd>
+      <dt>Редирект</dt><dd>{{statusLabel .Link.Status}}</dd>
+      <dt>Пароль</dt><dd>{{if .Link.HasPassword}}<span class="badge badge-warn">установлен</span>{{else}}нет{{end}}</dd>
+      <dt>Клики</dt><dd>{{.Link.Clicks}}</dd>
+      <dt>Тип адреса</dt><dd>{{if .Link.IsCustom}}пользовательский{{else}}сгенерированный{{end}}</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Изменить</h3></div>
+    <form method="post" action="{{.UpdateAction}}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+
+      <label class="field">
+        <span>Код редиректа</span>
+        <select name="redirect_status">
+          <option value="0">Оставить без изменений ({{statusLabel .Link.Status}})</option>
+          <option value="302">302 — временный</option>
+          <option value="301">301 — постоянный</option>
+          <option value="307">307 — временный</option>
+          <option value="308">308 — постоянный</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Срок жизни</span>
+        <input type="text" name="expires_in" placeholder="оставить как есть; 0 — убрать; 30d">
+        <small class="hint">Пустое поле — не менять. Значения: 24h, 7d, 30d, 0.</small>
+      </label>
+
+      <label class="field">
+        <span>Пароль ссылки</span>
+        <select name="password_mode">
+          <option value="keep">Оставить как есть</option>
+          <option value="set">Установить новый пароль</option>
+          {{if .Link.HasPassword}}<option value="remove">Убрать пароль</option>{{end}}
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Новый пароль <em>если выбран пункт «установить»</em></span>
+        <input type="password" name="password" minlength="4" maxlength="128" autocomplete="new-password">
+      </label>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+
+    <form method="post" action="{{.DeleteAction}}" class="danger-zone"
+          data-confirm="Удалить ссылку {{.Link.Code}}? Это действие необратимо.">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <div>
+        <strong>Удалить ссылку</strong>
+        <p class="muted">Переход по ней сразу перестанет работать.</p>
+      </div>
+      <button class="btn btn-danger" type="submit">Удалить</button>
+    </form>
+  </section>
+</div>
+{{end}}

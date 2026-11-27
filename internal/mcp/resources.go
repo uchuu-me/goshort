@@ -69,23 +69,27 @@ func (s *Server) handleURLByCode(
 	}
 
 	type urlDetail struct {
-		ShortCode   string  `json:"short_code"`
-		ShortURL    string  `json:"short_url"`
-		OriginalURL string  `json:"original_url"`
-		IsCustom    bool    `json:"is_custom"`
-		ClickCount  int64   `json:"click_count"`
-		CreatedAt   string  `json:"created_at"`
-		ExpiresAt   *string `json:"expires_at,omitempty"`
+		ShortCode         string  `json:"short_code"`
+		ShortURL          string  `json:"short_url"`
+		OriginalURL       string  `json:"original_url"`
+		IsCustom          bool    `json:"is_custom"`
+		ClickCount        int64   `json:"click_count"`
+		CreatedAt         string  `json:"created_at"`
+		ExpiresAt         *string `json:"expires_at,omitempty"`
+		RedirectStatus    int     `json:"redirect_status"`
+		PasswordProtected bool    `json:"password_protected"`
 	}
 
 	detail := urlDetail{
-		ShortCode:   url.ShortCode,
-		ShortURL:    fmt.Sprintf("%s/%s", s.baseURL, url.ShortCode),
-		OriginalURL: url.OriginalURL,
-		IsCustom:    url.IsCustom,
-		ClickCount:  url.ClickCount,
-		CreatedAt:   formatUTC(url.CreatedAt),
-		ExpiresAt:   formatUTCPtr(url.ExpiresAt),
+		ShortCode:         url.ShortCode,
+		ShortURL:          fmt.Sprintf("%s/%s", s.baseURL, url.ShortCode),
+		OriginalURL:       url.OriginalURL,
+		IsCustom:          url.IsCustom,
+		ClickCount:        url.ClickCount,
+		CreatedAt:         formatUTC(url.CreatedAt),
+		ExpiresAt:         formatUTCPtr(url.ExpiresAt),
+		RedirectStatus:    url.RedirectStatus,
+		PasswordProtected: url.HasPassword(),
 	}
 
 	b, err := json.Marshal(detail)

@@ -170,8 +170,8 @@ func TestAPIClient_ConnectionError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for closed server")
 	}
-	if !strings.Contains(err.Error(), "request failed") {
-		t.Errorf("error = %q, want containing 'request failed'", err.Error())
+	if !strings.Contains(err.Error(), "запрос не выполнен") {
+		t.Errorf("error = %q, want containing 'запрос не выполнен'", err.Error())
 	}
 }
 

@@ -34,29 +34,42 @@ func NewAPIClient(baseURL, key string) *APIClient {
 
 // CreateRequest is the payload for POST /api/v1/urls.
 type CreateRequest struct {
-	URL         string `json:"url"`
-	CustomAlias string `json:"custom_alias,omitempty"`
-	ExpiresIn   string `json:"expires_in,omitempty"`
+	URL            string `json:"url"`
+	CustomAlias    string `json:"custom_alias,omitempty"`
+	ExpiresIn      string `json:"expires_in,omitempty"`
+	RedirectStatus int    `json:"redirect_status,omitempty"`
+	Password       string `json:"password,omitempty"`
 }
 
 // CreateResponse is returned by POST /api/v1/urls.
 type CreateResponse struct {
-	ShortCode   string  `json:"short_code"`
-	ShortURL    string  `json:"short_url"`
-	OriginalURL string  `json:"original_url"`
-	ExpiresAt   *string `json:"expires_at"`
-	CreatedAt   string  `json:"created_at"`
+	ShortCode         string  `json:"short_code"`
+	ShortURL          string  `json:"short_url"`
+	OriginalURL       string  `json:"original_url"`
+	ExpiresAt         *string `json:"expires_at"`
+	CreatedAt         string  `json:"created_at"`
+	RedirectStatus    int     `json:"redirect_status"`
+	PasswordProtected bool    `json:"password_protected"`
 }
 
 // URLDetail is the full URL record returned by GET /api/v1/urls/{code}.
 type URLDetail struct {
-	ShortCode   string  `json:"short_code"`
-	ShortURL    string  `json:"short_url"`
-	OriginalURL string  `json:"original_url"`
-	IsCustom    bool    `json:"is_custom"`
-	ExpiresAt   *string `json:"expires_at"`
-	CreatedAt   string  `json:"created_at"`
-	ClickCount  int64   `json:"click_count"`
+	ShortCode         string  `json:"short_code"`
+	ShortURL          string  `json:"short_url"`
+	OriginalURL       string  `json:"original_url"`
+	IsCustom          bool    `json:"is_custom"`
+	ExpiresAt         *string `json:"expires_at"`
+	CreatedAt         string  `json:"created_at"`
+	ClickCount        int64   `json:"click_count"`
+	RedirectStatus    int     `json:"redirect_status"`
+	PasswordProtected bool    `json:"password_protected"`
+}
+
+// UpdateRequest is the payload for PATCH /api/v1/urls/{code}.
+type UpdateRequest struct {
+	ExpiresIn      string  `json:"expires_in,omitempty"`
+	RedirectStatus int     `json:"redirect_status,omitempty"`
+	Password       *string `json:"password,omitempty"`
 }
 
 // ListResponse is returned by GET /api/v1/urls.
@@ -93,7 +106,7 @@ func (c *APIClient) CreateURL(ctx context.Context, req CreateRequest) (*CreateRe
 	}
 	var out CreateResponse
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
+		return nil, fmt.Errorf("декодирование ответа: %w", err)
 	}
 	return &out, nil
 }
@@ -112,7 +125,7 @@ func (c *APIClient) ListURLs(ctx context.Context, page, perPage int) (*ListRespo
 	}
 	var out ListResponse
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
+		return nil, fmt.Errorf("декодирование ответа: %w", err)
 	}
 	return &out, nil
 }
@@ -130,7 +143,25 @@ func (c *APIClient) GetURL(ctx context.Context, code string) (*URLDetail, error)
 	}
 	var out URLDetail
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
+		return nil, fmt.Errorf("декодирование ответа: %w", err)
+	}
+	return &out, nil
+}
+
+// UpdateURL modifies expiry, redirect status or password of a short URL.
+func (c *APIClient) UpdateURL(ctx context.Context, code string, req UpdateRequest) (*URLDetail, error) {
+	resp, err := c.do(ctx, http.MethodPatch, "/api/v1/urls/"+code, req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if err := c.checkResponse(resp); err != nil {
+		return nil, err
+	}
+	var out URLDetail
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, fmt.Errorf("декодирование ответа: %w", err)
 	}
 	return &out, nil
 }
@@ -150,13 +181,13 @@ func (c *APIClient) do(ctx context.Context, method, path string, body any) (*htt
 	var buf bytes.Buffer
 	if body != nil {
 		if err := json.NewEncoder(&buf).Encode(body); err != nil {
-			return nil, fmt.Errorf("encode request: %w", err)
+			return nil, fmt.Errorf("кодирование запроса: %w", err)
 		}
 	}
 
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, &buf)
 	if err != nil {
-		return nil, fmt.Errorf("build request: %w", err)
+		return nil, fmt.Errorf("формирование запроса: %w", err)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -167,7 +198,7 @@ func (c *APIClient) do(ctx context.Context, method, path string, body any) (*htt
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("request failed: %w", err)
+		return nil, fmt.Errorf("запрос не выполнен: %w", err)
 	}
 	return resp, nil
 }
@@ -179,7 +210,7 @@ func (c *APIClient) checkResponse(resp *http.Response) error {
 	}
 	var ae apiError
 	if err := json.NewDecoder(resp.Body).Decode(&ae); err != nil {
-		return fmt.Errorf("server returned %d", resp.StatusCode)
+		return fmt.Errorf("сервер вернул %d", resp.StatusCode)
 	}
 	return fmt.Errorf("%s: %s", ae.Error.Code, ae.Error.Message)
 }

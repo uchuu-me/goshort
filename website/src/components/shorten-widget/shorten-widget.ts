@@ -46,7 +46,7 @@ let currentCode = '';
 function setLoading(loading: boolean): void {
 	if (!submitBtn) return;
 	submitBtn.disabled = loading;
-	submitBtn.textContent = loading ? 'Shortening…' : 'Shorten';
+	submitBtn.textContent = loading ? 'Сокращаем…' : 'Сократить';
 }
 
 function showError(msg: string): void {
@@ -72,7 +72,7 @@ function showResult(data: ShortenResponse): void {
 			const days = Math.ceil(
 				(new Date(data.expires_at).getTime() - Date.now()) / MS_PER_DAY,
 			);
-			expiresLabel.textContent = `· expires in ${days} day${days === 1 ? '' : 's'}`;
+			expiresLabel.textContent = `· истекает через ${days} дн.`;
 		} else {
 			expiresLabel.textContent = '';
 		}
@@ -90,14 +90,14 @@ function showResult(data: ShortenResponse): void {
 
 function validateURL(raw: string): string | null {
 	const trimmed = raw.trim();
-	if (!trimmed) return 'Please enter a URL.';
+	if (!trimmed) return 'Введите ссылку.';
 	try {
 		const url = new URL(trimmed);
 		if (url.protocol !== 'http:' && url.protocol !== 'https:')
-			return 'URL must start with http:// or https://';
+			return 'Ссылка должна начинаться с http:// или https://';
 		return null;
 	} catch {
-		return "That doesn't look like a valid URL.";
+		return 'Это не похоже на корректную ссылку.';
 	}
 }
 
@@ -133,17 +133,17 @@ form?.addEventListener('submit', async (e) => {
 			const data = (await res.json()) as ShortenResponse;
 			showResult(data);
 		} else if (res.status === HTTP_TOO_MANY_REQUESTS) {
-			showError('Too many requests — please wait a moment and try again.');
+			showError('Слишком много запросов — подождите немного и попробуйте снова.');
 		} else if (res.status === HTTP_UNPROCESSABLE_ENTITY) {
-			showError('URL flagged as potentially unsafe.');
+			showError('Ссылка помечена как потенциально небезопасная.');
 		} else {
 			const body = (await res.json().catch(() => null)) as ErrorResponse | null;
 			showError(
-				body?.error?.message ?? 'Invalid URL. Please check and try again.',
+				body?.error?.message ?? 'Некорректная ссылка. Проверьте и попробуйте снова.',
 			);
 		}
 	} catch {
-		showError('Network error. Please check your connection and try again.');
+		showError('Ошибка сети. Проверьте подключение и попробуйте снова.');
 	} finally {
 		setLoading(false);
 	}
@@ -162,11 +162,11 @@ copyBtn?.addEventListener('click', async () => {
 	if (!copyBtn) return;
 	await copyShortUrl();
 	copyBtn.dataset.copied = '';
-	if (copyLabel) copyLabel.textContent = 'Copied!';
+	if (copyLabel) copyLabel.textContent = 'Скопировано!';
 	setTimeout(() => {
 		if (!copyBtn) return;
 		delete copyBtn.dataset.copied;
-		if (copyLabel) copyLabel.textContent = 'Copy';
+		if (copyLabel) copyLabel.textContent = 'Копировать';
 	}, COPY_RESET_MS);
 });
 

@@ -9,14 +9,14 @@ interface NavLink {
 }
 
 const sectionLinks: NavLink[] = [
-	{ label: 'Features', href: '#features' },
-	{ label: 'Demo', href: '#demo' },
-	{ label: 'Install', href: '#install' },
-	{ label: 'FAQ', href: '#faq' },
+	{ label: 'Возможности', href: '#features' },
+	{ label: 'Демо', href: '#demo' },
+	{ label: 'Установка', href: '#install' },
+	{ label: 'Вопросы', href: '#faq' },
 ];
 
 const externalLinks: NavLink[] = [
-	{ label: 'API Docs', href: 'https://goshort.app/docs' },
+	{ label: 'API', href: 'https://goshort.app/docs' },
 	{ label: 'GitHub', href: 'https://github.com/anIcedAntFA/goshort' },
 ];
 ---
@@ -51,10 +51,10 @@ const externalLinks: NavLink[] = [
 							class="nav-link text-sm inline-flex items-center gap-1.5"
 							target="_blank"
 							rel="noopener noreferrer"
-							aria-label={link.label === 'GitHub' ? 'GitHub repository' : undefined}
+							aria-label={link.label === 'GitHub' ? 'Репозиторий GitHub' : undefined}
 						>
-							{link.label === 'API Docs' && <BookOpen size={14} />}
-							{link.label === 'API Docs' && link.label}
+							{link.label === 'API' && <BookOpen size={14} />}
+							{link.label === 'API' && link.label}
 							{link.label === 'GitHub' && <GithubIcon size={18} />}
 						</a>
 					))
@@ -68,7 +68,7 @@ const externalLinks: NavLink[] = [
 			<button
 				class="hamburger flex md:hidden"
 				data-menu-toggle
-				aria-label="Toggle navigation"
+				aria-label="Открыть меню"
 				aria-expanded="false"
 				aria-controls="mobile-menu"
 			>
@@ -92,7 +92,7 @@ const externalLinks: NavLink[] = [
 							? { target: '_blank', rel: 'noopener noreferrer' }
 							: {})}
 					>
-						{link.label === 'API Docs' && <BookOpen size={14} />}
+						{link.label === 'API' && <BookOpen size={14} />}
 						{link.label === 'GitHub' && <GithubIcon size={16} />}
 						{link.label}
 					</a>

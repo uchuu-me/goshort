@@ -60,6 +60,11 @@ func NewSQLiteStorage(ctx context.Context, dsn string) (*SQLiteStorage, error) {
 		return nil, fmt.Errorf("enable WAL mode: %w", err)
 	}
 
+	if _, err := sqlDB.ExecContext(ctx, "PRAGMA foreign_keys=ON"); err != nil {
+		_ = sqlDB.Close()
+		return nil, fmt.Errorf("enable foreign keys: %w", err)
+	}
+
 	if err := goose.Up(sqlDB, "."); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("apply migrations: %w", err)
@@ -76,12 +81,15 @@ func (s *SQLiteStorage) Close() error {
 // CreateURL inserts a new URL record and returns the created row.
 func (s *SQLiteStorage) CreateURL(ctx context.Context, params *shortener.CreateParams) (shortener.URL, error) {
 	row, err := s.q.CreateURL(ctx, idb.CreateURLParams{
-		ShortCode:   params.ShortCode,
-		OriginalUrl: params.OriginalURL,
-		IsCustom:    boolToInt(params.IsCustom),
-		ExpiresAt:   timeToNullString(params.ExpiresAt),
-		Title:       params.Title,
-		Description: params.Description,
+		ShortCode:      params.ShortCode,
+		OriginalUrl:    params.OriginalURL,
+		IsCustom:       boolToInt(params.IsCustom),
+		ExpiresAt:      timeToNullString(params.ExpiresAt),
+		Title:          params.Title,
+		Description:    params.Description,
+		RedirectStatus: int64(params.RedirectStatus),
+		PasswordHash:   params.PasswordHash,
+		OwnerID:        ownerToNullInt(params.OwnerID),
 	})
 	if err != nil {
 		return shortener.URL{}, fmt.Errorf("create url: %w", err)
@@ -146,6 +154,29 @@ func (s *SQLiteStorage) ListURLs(ctx context.Context, limit, offset int) ([]shor
 	return result, nil
 }
 
+// ListURLsByOwner returns a page of URL records owned by one account.
+func (s *SQLiteStorage) ListURLsByOwner(ctx context.Context, ownerID int64, limit, offset int) ([]shortener.URL, error) {
+	rows, err := s.q.ListURLsByOwner(ctx, idb.ListURLsByOwnerParams{
+		OwnerID: sql.NullInt64{Int64: ownerID, Valid: true},
+		Limit:   int64(limit),
+		Offset:  int64(offset),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list urls by owner: %w", err)
+	}
+
+	result := make([]shortener.URL, 0, len(rows))
+	for i := range rows {
+		u, err := toURL(&rows[i])
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, u)
+	}
+
+	return result, nil
+}
+
 // CountURLs returns the total number of URL records.
 func (s *SQLiteStorage) CountURLs(ctx context.Context) (int, error) {
 	n, err := s.q.CountURLs(ctx)
@@ -154,6 +185,24 @@ func (s *SQLiteStorage) CountURLs(ctx context.Context) (int, error) {
 	}
 
 	return int(n), nil //nolint:gosec // COUNT(*) is always non-negative and fits int
+}
+
+// CountURLsByOwner returns the number of URL records owned by one account.
+func (s *SQLiteStorage) CountURLsByOwner(ctx context.Context, ownerID int64) (int, error) {
+	n, err := s.q.CountURLsByOwner(ctx, sql.NullInt64{Int64: ownerID, Valid: true})
+	if err != nil {
+		return 0, fmt.Errorf("count urls by owner: %w", err)
+	}
+	return int(n), nil //nolint:gosec // COUNT(*) fits int
+}
+
+// TotalClicks returns the sum of click counters across all URLs.
+func (s *SQLiteStorage) TotalClicks(ctx context.Context) (int64, error) {
+	n, err := s.q.TotalClicks(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("total clicks: %w", err)
+	}
+	return n, nil
 }
 
 // IncrementClicks atomically increments the click counter for a URL.
@@ -187,6 +236,30 @@ func (s *SQLiteStorage) UpdateExpiry(ctx context.Context, code string, expiresAt
 	}
 	if err != nil {
 		return nil, fmt.Errorf("update expiry: %w", err)
+	}
+
+	u, err := toURL(&row)
+	if err != nil {
+		return nil, err
+	}
+
+	return &u, nil
+}
+
+// UpdateURL replaces the mutable fields of a URL and returns the updated row.
+// Returns shortener.ErrNotFound if no matching record exists.
+func (s *SQLiteStorage) UpdateURL(ctx context.Context, code string, params *shortener.UpdateParams) (*shortener.URL, error) {
+	row, err := s.q.UpdateURL(ctx, idb.UpdateURLParams{
+		ExpiresAt:      timeToNullString(params.ExpiresAt),
+		RedirectStatus: int64(params.RedirectStatus),
+		PasswordHash:   params.PasswordHash,
+		ShortCode:      code,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("update url %q: %w", code, shortener.ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("update url: %w", err)
 	}
 
 	u, err := toURL(&row)
@@ -233,6 +306,21 @@ func timeToNullString(t *time.Time) sql.NullString {
 	return sql.NullString{String: t.UTC().Format(sqliteTimeLayout), Valid: true}
 }
 
+func ownerToNullInt(id *int64) sql.NullInt64 {
+	if id == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: *id, Valid: true}
+}
+
+func nullIntToOwner(id sql.NullInt64) *int64 {
+	if !id.Valid {
+		return nil
+	}
+	v := id.Int64
+	return &v
+}
+
 func parseTime(s string) (time.Time, error) {
 	t, err := time.ParseInLocation(sqliteTimeLayout, s, time.UTC)
 	if err != nil {
@@ -264,14 +352,17 @@ func toURL(row *idb.Url) (shortener.URL, error) {
 	}
 
 	return shortener.URL{
-		ID:          row.ID,
-		ShortCode:   row.ShortCode,
-		OriginalURL: row.OriginalUrl,
-		IsCustom:    row.IsCustom != 0,
-		CreatedAt:   createdAt,
-		ExpiresAt:   expiresAt,
-		ClickCount:  row.ClickCount,
-		Title:       row.Title,
-		Description: row.Description,
+		ID:             row.ID,
+		ShortCode:      row.ShortCode,
+		OriginalURL:    row.OriginalUrl,
+		IsCustom:       row.IsCustom != 0,
+		CreatedAt:      createdAt,
+		ExpiresAt:      expiresAt,
+		ClickCount:     row.ClickCount,
+		Title:          row.Title,
+		Description:    row.Description,
+		RedirectStatus: int(row.RedirectStatus),
+		PasswordHash:   row.PasswordHash,
+		OwnerID:        nullIntToOwner(row.OwnerID),
 	}, nil
 }

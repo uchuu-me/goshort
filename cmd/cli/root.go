@@ -18,8 +18,8 @@ var (
 
 var rootCmd = &cobra.Command{
 	Use:           "goshort-cli",
-	Short:         "CLI client for GoShort URL shortener",
-	Long:          "Command-line interface for interacting with a GoShort server.",
+	Short:         "CLI-клиент GoShort",
+	Long:          "Командная строка для работы с сервером GoShort.",
 	SilenceUsage:  true,
 	SilenceErrors: true,
 }
@@ -27,10 +27,10 @@ var rootCmd = &cobra.Command{
 func init() {
 	cobra.OnInitialize(initConfig)
 
-	rootCmd.PersistentFlags().StringP("config", "c", "", "config file (default: ~/.goshort.toml)")
-	rootCmd.PersistentFlags().StringP("server", "s", "", "server URL")
-	rootCmd.PersistentFlags().StringP("api-key", "k", "", "API key")
-	rootCmd.PersistentFlags().BoolVar(&jsonOut, "json", false, "output raw JSON")
+	rootCmd.PersistentFlags().StringP("config", "c", "", "файл конфигурации (по умолчанию ~/.goshort.toml)")
+	rootCmd.PersistentFlags().StringP("server", "s", "", "URL сервера")
+	rootCmd.PersistentFlags().StringP("api-key", "k", "", "API-ключ")
+	rootCmd.PersistentFlags().BoolVar(&jsonOut, "json", false, "выводить JSON")
 }
 
 func initConfig() {

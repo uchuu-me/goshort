@@ -1,0 +1,104 @@
+{{define "content"}}
+<section class="page-head">
+  <div>
+    <h2>Настройки</h2>
+    <p class="muted">Изменения применяются сразу, без перезапуска сервера.</p>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h3>Поведение</h3></div>
+    <form method="post" action="/admin/settings" class="stack">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+
+      <label class="switch-row">
+        <span>
+          <strong>Самостоятельная регистрация</strong>
+          <small>Разрешить пользователям создавать аккаунты на странице регистрации.</small>
+        </span>
+        <input type="checkbox" name="registration_enabled" {{if .Values.RegistrationEnabled}}checked{{end}}>
+      </label>
+
+      <label class="switch-row">
+        <span>
+          <strong>Link previews</strong>
+          <small>Загружать заголовок и описание целевой страницы при создании ссылки.</small>
+        </span>
+        <input type="checkbox" name="link_previews_enabled" {{if .Values.LinkPreviewsEnabled}}checked{{end}}>
+      </label>
+
+      <label class="field">
+        <span>Код редиректа по умолчанию</span>
+        <select name="default_redirect_status">
+          <option value="302" {{if eq .Values.DefaultRedirectStatus 302}}selected{{end}}>302 — временный (рекомендуется)</option>
+          <option value="301" {{if eq .Values.DefaultRedirectStatus 301}}selected{{end}}>301 — постоянный</option>
+          <option value="307" {{if eq .Values.DefaultRedirectStatus 307}}selected{{end}}>307 — временный</option>
+          <option value="308" {{if eq .Values.DefaultRedirectStatus 308}}selected{{end}}>308 — постоянный</option>
+        </select>
+        <small class="hint">302 не кэшируется браузером навсегда и сохраняет статистику переходов.</small>
+      </label>
+
+      <label class="field">
+        <span>Срок жизни по умолчанию</span>
+        <input type="text" name="default_expiry" value="{{.Values.DefaultExpiry}}" placeholder="0 — бессрочно; 30d">
+        <small class="hint">Применяется, если при создании ссылки срок не указан. Формат: 24h, 7d, 30d, 0.</small>
+      </label>
+
+      <label class="field">
+        <span>Название сайта</span>
+        <input type="text" name="site_name" value="{{.Values.SiteName}}" maxlength="60">
+      </label>
+
+      <label class="field">
+        <span>Язык интерфейса</span>
+        <select name="language">
+          <option value="ru" selected>Русский (по умолчанию)</option>
+        </select>
+        <small class="hint">Русский — основной язык панели, API-ответов и лендинга.</small>
+      </label>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Сохранить настройки</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h3>Система</h3></div>
+      <dl class="details">
+        <dt>Хранилище</dt><dd>{{.StorageDriver}} (SQLite, без CGO)</dd>
+        <dt>Кэш</dt><dd>{{.CacheDriver}}</dd>
+        <dt>Версия</dt><dd>{{.Version}}</dd>
+        <dt>Админ</dt><dd>{{.AdminEmail}}</dd>
+        <dt>Пароли</dt><dd>PBKDF2-HMAC-SHA256</dd>
+      </dl>
+      <p class="muted small">Кэш по умолчанию отключён. Включается в <code>goshort.toml</code> или переменной <code>GOSHORT_CACHE_DRIVER</code>.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h3>Сменить пароль</h3></div>
+      <form method="post" action="/admin/settings/password" class="stack">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <label class="field">
+          <span>Текущий пароль</span>
+          <input type="password" name="current_password" required autocomplete="current-password">
+        </label>
+        <label class="field">
+          <span>Новый пароль</span>
+          <input type="password" name="new_password" required minlength="8" autocomplete="new-password">
+        </label>
+        <label class="field">
+          <span>Повторите новый пароль</span>
+          <input type="password" name="new_password_confirm" required minlength="8" autocomplete="new-password">
+        </label>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Изменить пароль</button>
+        </div>
+      </form>
+      <p class="muted small">После смены пароля все сессии будут завершены.</p>
+    </section>
+  </div>
+</div>
+{{end}}

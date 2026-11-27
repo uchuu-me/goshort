@@ -1,0 +1,25 @@
+{{define "content"}}
+<section class="auth-card">
+  <h1>{{.Heading}}</h1>
+  <p class="muted">{{.Subtitle}}</p>
+
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <label class="field">
+      <span>Email</span>
+      <input type="email" name="email" value="{{.Email}}" required autocomplete="username" autofocus placeholder="admin@goshort.local">
+    </label>
+    <label class="field">
+      <span>Пароль</span>
+      <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+    </label>
+    <button class="btn btn-primary btn-block" type="submit">Войти</button>
+  </form>
+
+  {{if .RegistrationEnabled}}
+    <p class="auth-switch">Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>
+  {{else}}
+    <p class="auth-switch muted">Самостоятельная регистрация отключена администратором.</p>
+  {{end}}
+</section>
+{{end}}

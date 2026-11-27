@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 GoShort is a self-hosted URL shortener built in Go — a dual-purpose project: a practical tool and a learning vehicle for Go, system design, caching, and MCP/AI integration.
 
-**Current state:** Phase 6 M6.6 done — landing page deployed at [goshort.ngockhoi96.dev](https://goshort.ngockhoi96.dev) (Option B subdomain split; `goshort.app` stays on Fly.io). Phase 5 shipped batch, QR codes, link previews, expiry update, spam detection (7 tools, 3 resources, 2 prompts). API + redirects at [goshort.app](https://goshort.app).
+**Current state:** Phase 7 — built-in Russian admin panel and accounts. Registration is disabled by default; SQLite (pure Go, no CGO) and cache `none` are defaults; link previews are enabled by default. Links support 301/302/307/308 redirects, per-link passwords and TTL. Admin settings live in the `settings` table and apply at runtime. One-page Russian reference: `docs/OVERVIEW_RU.md`.
 
 ## Commands
 
@@ -65,6 +65,10 @@ internal/
 ├── storage/           # Storage interface + SQLite (sqlc) implementation
 ├── cache/             # Cache interface + noop/memory/redis implementations
 ├── api/               # Chi HTTP handlers, router, middleware, error types
+├── admin/             # Russian admin panel, login/registration, user dashboard
+├── auth/              # Accounts, roles, sessions (PBKDF2, SHA-256 tokens)
+├── settings/          # Admin-editable runtime settings (DB-backed, cached)
+├── passhash/          # Shared PBKDF2 password hashing
 ├── mcp/               # MCP server: tools, resources, prompts, auth
 ├── config/            # Koanf config loading (goshort.toml + env vars)
 └── db/                # sqlc-generated code (DO NOT EDIT)
@@ -94,14 +98,17 @@ website/
 Consult `docs/DESIGN.md` for full rationale. Critical decisions:
 
 - **Short code generation:** Counter + Sqids library (zero collision, non-sequential). Generated codes use `[a-zA-Z0-9]` only; custom aliases allow hyphens (`my-link`) — charset differentiation prevents collision.
-- **Database:** SQLite via sqlc (Phases 1–4), PostgreSQL (Phase 5+). Two tables: `urls` and `counter`.
-- **Caching:** Cache-aside pattern in delivery layer. `cache.driver` config: `none | memory | redis`. Interface must be satisfied by all three.
-- **Redirect strategy:** 302 (temporary) not 301 — 301 is browser-cached permanently and kills click analytics.
+- **Database:** SQLite via sqlc (pure-Go `modernc.org/sqlite`, `CGO_ENABLED=0`). Tables: `urls`, `counter`, `users`, `sessions`, `settings`. PostgreSQL is on the roadmap.
+- **Caching:** Cache-aside pattern in delivery layer. `cache.driver` config: `none | memory | redis`; `none` is the default.
+- **Redirect strategy:** Per-link `redirect_status` — 301, 302, 307 or 308; **302 is the default** because 301 is browser-cached permanently and kills click analytics.
+- **Link passwords:** Optional PBKDF2 hash per link. Browsers get an HTML unlock form + HMAC-signed cookie; API clients send `X-Link-Password`.
+- **Admin panel:** `internal/admin` server-rendered templates/CSS embedded via `go:embed`; Russian UI. Sessions in DB, CSRF token per session. Settings live in `settings` and apply immediately.
+- **Registration:** Disabled by default (`features.registration_enabled=false`); the toggle is in the admin panel.
 - **HTTP router:** Chi v5 (stdlib-compatible, no lock-in).
 - **Logging:** `slog` stdlib only — zero dependencies.
 - **Auth:** API key with constant-time comparison (Phase 3). MCP `/mcp` endpoint uses its own `APIKeyMiddleware`, bypasses Chi rate limit middleware (MCP sessions are long-lived).
 - **MCP:** Official `modelcontextprotocol/go-sdk` v1.6. Dual transport: stdio (`--mcp`) for local Claude Code/Cursor, Streamable HTTP on `/mcp` (same port as REST API) for remote agents.
-- **Link previews:** `PreviewFetcher` interface (consumer-package pattern); `HTTPPreviewFetcher` fetches `<title>`/`<meta description>` on create (3 s timeout, 512 KB cap, fail-open, blocks private IPs). Use `NoopPreviewFetcher` in tests.
+- **Link previews:** `PreviewFetcher` interface (consumer-package pattern); enabled by default, runtime-toggled via `preview.GatedFetcher` + admin settings. `HTTPPreviewFetcher` fetches `<title>`/`<meta description>` on create (3 s timeout, 512 KB cap, fail-open, blocks private IPs). Use `NoopPreviewFetcher` in tests.
 - **Spam detection:** `URLChecker` interface; `SafeBrowsingChecker` calls Google Safe Browsing v4 — **fail-open**: any API error returns nil so URL creation is never blocked. `NoopChecker` used when no key is configured.
 - **Schema migrations:** goose embedded FS — `db/migrations/*.sql` versioned files applied automatically at server startup via `goose.Up`.
 - **Test-only constructors:** `export_test.go` (package `shortener`, not `shortener_test`) exposes internal fields to external test packages without polluting the public API.
@@ -123,7 +130,8 @@ Consult `docs/DESIGN.md` for full rationale. Critical decisions:
 | 4 | MCP server (official Go SDK, stdio + HTTP) | ✅ v0.4.0 |
 | 5 | Batch, QR codes, link previews, expiry update, spam detection | ✅ v0.5.0 |
 | 6  | Landing page (Astro + Cloudflare Worker), public endpoint | ✅ v0.6.0 |
-| 7+ | Analytics, PostgreSQL, Redis counter | 🔲 |
+| 7  | Russian admin panel, accounts, link passwords, redirect status, runtime settings | ✅ current |
+| 8+ | Analytics, PostgreSQL, Redis counter | 🔲 |
 
 ## Technology Stack
 
@@ -163,6 +171,19 @@ driver = "none"   # none | memory | redis
 
 [auth]
 api_key = ""
+
+[admin]
+email = "admin@goshort.local"
+password = ""                 # first boot only; empty => "admin"
+session_ttl = "720h"
+
+[features]
+registration_enabled = false  # registration off by default
+link_previews_enabled = true  # previews on by default
+default_redirect_status = 302
+default_expiry = "0"
+language = "ru"
+site_name = "GoShort"
 
 [rate_limit]
 enabled = false
